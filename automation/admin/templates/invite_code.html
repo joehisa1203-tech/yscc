@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% block title %}認証アプリの設定{% endblock %}
+{% block content %}
+<section class="admin-panel admin-login">
+<p class="eyebrow"><span></span> STEP 2 / 2</p>
+<h1>認証アプリを設定</h1>
+<ol class="admin-steps">
+<li>スマホに認証アプリを入れます（<strong>Google Authenticator</strong> または <strong>Microsoft Authenticator</strong>。どちらも無料）。</li>
+<li>アプリの「＋」→「QRコードをスキャン」で、下のQRコードを読み取ります。</li>
+<li>アプリに「BLUE COURT ({{ entry.name }})」が追加され、6桁の数字が表示されます。それを下に入力します。</li>
+</ol>
+<img class="admin-qr" src="{{ qr }}" alt="認証アプリで読み取るQRコード" width="240" height="240">
+<details class="admin-note"><summary>このスマホで開いていてQRコードを読み取れないとき</summary>
+<p>アプリで「セットアップキーを入力」を選び、次のキーを入力してください（種類は「時間ベース」）。</p>
+<p><code class="admin-key">{{ key }}</code></p></details>
+{% if error %}<p class="admin-flash error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="admin-form">
+<input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="step" value="code">
+<label for="code">アプリに表示されている6桁</label>
+<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+<button class="btn btn-orange" type="submit">設定を完了する <span>→</span></button>
+</form>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="step" value="restart"><button class="admin-link" type="submit">パスワードの入力からやり直す</button></form>
+<p class="admin-note">QRコードとキーは他の人に見せないでください。スクリーンショットも残さないこと。</p>
+</section>
+{% endblock %}

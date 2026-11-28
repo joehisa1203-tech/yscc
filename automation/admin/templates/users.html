@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% block title %}ユーザー{% endblock %}
+{% block content %}
+<section class="admin-panel">
+<p class="eyebrow"><span></span> USERS</p><h1>ユーザーと招待</h1>
+<p class="admin-note">新しい人を追加するときは、ここで招待URLを作り、LINEやメールで本人に送ります。本人がURLを開いて、パスワードと認証アプリを設定します。</p>
+<form method="post" action="{{ url_for('invite_user') }}" class="admin-form">
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label for="name">ログイン名（英数字と _ - . 、40文字まで。例: tanaka）</label>
+<input id="name" name="name" required maxlength="40" pattern="[A-Za-z0-9_.\-]+" autocomplete="off">
+<div class="admin-actions"><button class="btn btn-orange" type="submit">招待URLを作る <span>→</span></button></div>
+</form>
+</section>
+
+<section class="admin-panel">
+<h2>ユーザー</h2>
+<ul class="admin-list">
+{% for name, u in users %}<li>
+<div class="admin-item-main"><strong>{{ name }}{% if name == g.user %}（あなた）{% endif %}</strong>
+<small>作成 {{ u.createdAt[:10] }} ／ {{ '二段階認証あり' if u.totp else '二段階認証なし（ログインできません）' }}</small></div>
+<div class="admin-actions">
+<form method="post" action="{{ url_for('reset_user', name=name) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="admin-link" type="submit">再設定URLを作る</button></form>
+{% if name != g.user %}<form method="post" action="{{ url_for('remove_user', name=name) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="admin-link" type="submit">削除</button></form>{% endif %}
+</div>
+</li>{% endfor %}</ul>
+<p class="admin-note">「再設定URL」は、パスワードを忘れた・スマホを失くした・機種変更したときに使います。本人が設定し終えるまでは、今のパスワードと認証アプリがそのまま使えます。</p>
+</section>
+
+<section class="admin-panel">
+<h2>使われていない招待URL</h2>
+{% if invites %}<ul class="admin-list">
+{% for key, inv in invites %}<li>
+<div class="admin-item-main"><strong>{{ inv.name }}</strong><span class="admin-badge">{{ '再設定' if inv.reset else '新規' }}</span>
+<small>{{ inv.createdBy }} が作成 ／ あと約{{ ((inv.expires - now) / 3600)|round(0, 'ceil')|int }}時間有効</small></div>
+<form method="post" action="{{ url_for('revoke_invite', key=key) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="admin-link" type="submit">取り消す</button></form>
+</li>{% endfor %}</ul>
+{% else %}<p class="admin-empty">ありません。</p>{% endif %}
+</section>
+{% endblock %}

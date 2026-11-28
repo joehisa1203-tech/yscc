@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}招待URL{% endblock %}
+{% block content %}
+<section class="admin-panel">
+<p class="eyebrow"><span></span> {{ 'RESET' if reset else 'INVITE' }}</p>
+<h1>{{ name }} さんの{{ '再設定URL' if reset else '招待URL' }}ができました</h1>
+<p class="admin-note"><strong>このURLはこの画面にしか表示されません。</strong>コピーして、本人にLINE・メールなどで直接送ってください。</p>
+<label class="admin-form-label" for="invite-url">URL</label>
+<textarea id="invite-url" class="admin-url" rows="3" readonly>{{ url }}</textarea>
+<ul class="admin-note">
+<li>有効期限は{{ hours }}時間、使えるのは1回だけです。</li>
+<li>URLを知っている人なら誰でも設定できてしまうので、本人以外に見せないでください。グループのチャットには貼らないこと。</li>
+{% if reset %}<li>本人が設定し終えた時点で、古いパスワードと認証アプリは使えなくなります。</li>{% endif %}
+<li>送り間違えたときは「ユーザー」画面で取り消せます。</li>
+</ul>
+<p><a class="admin-link" href="{{ url_for('users_page') }}">← ユーザー一覧へ</a></p>
+</section>
+{% endblock %}

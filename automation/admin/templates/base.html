@@ -6,7 +6,8 @@
 </head><body class="admin">
 <header class="header"><div class="wrap header-inner">
 <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-symbol"><span class="brand-ball"></span></span><span class="brand-name"><b>BLUE<span>COURT</span><i>.</i></b><small>ADMIN</small></span></a>
-{% if g.user %}<div class="admin-user"><span>{{ g.user }}</span>
+{% if g.user %}<nav class="admin-nav" aria-label="管理メニュー"><a href="{{ url_for('dashboard') }}">記事</a><a href="{{ url_for('users_page') }}">ユーザー</a></nav>
+<div class="admin-user"><span>{{ g.user }}</span>
 <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="admin-link" type="submit">ログアウト</button></form></div>{% endif %}
 </div></header>
 <main class="wrap admin-main">

@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}無効なURL{% endblock %}
+{% block content %}
+<section class="admin-panel admin-login">
+<h1>このURLは使えません</h1>
+{% if blocked %}<p>失敗が続いたため、しばらく受け付けません。15分ほど待ってください。</p>
+{% else %}<p>期限切れ（24時間）、使用済み、または取り消されたURLです。管理者に新しいURLを作ってもらってください。</p>{% endif %}
+</section>
+{% endblock %}

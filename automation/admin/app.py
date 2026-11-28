@@ -123,7 +123,7 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
             # 二段階認証は必須。未登録のアカウントはパスワードが合ってもログインさせない。
             print(f"[ADMIN] login refused (no two-factor) user={name!r} ip={client_ip()}")
             return render_template("login.html", no_users=False,
-                                   error="このアカウントは二段階認証が未登録です。VPSで登録してください"), 403
+                                   error="このアカウントは二段階認証が未設定です。管理者に「再設定URL」を作ってもらってください"), 403
         # パスワードはここまで。ログイン済みにはせず、6桁の確認待ちとして覚えておく。
         # 失敗回数はまだ消さない（パスワードを知る人がコードを総当たりする場合も数える）。
         session.clear()  # ログイン前のセッションを引き継がない
@@ -367,6 +367,116 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
         print(f"[ADMIN] unpublished {post_id} by {g.user!r}")
         flash("非公開にしました（下書きに戻しました）。" + result["git"], "ok" if result["pushed"] else "error")
         return redirect(url_for("dashboard"))
+
+    # --- users and invitations ---------------------------------------------
+    # クライアントが使うので、アカウントの作成・再設定は招待URLだけで完結させる（ターミナル不要）。
+    # 招待URLは画面に一度だけ表示する。flash（=署名付きCookie。中身は読める）には入れない。
+
+    @app.get(PREFIX + "/users")
+    @login_required
+    def users_page():
+        invites = sorted(auth.load_invites().items(), key=lambda kv: kv[1].get("createdAt", ""))
+        return render_template("users.html", users=sorted(auth.load_users().items()),
+                               invites=invites, now=time.time())
+
+    def show_invite(name: str, reset: bool):
+        try:
+            token = auth.create_invite(name, g.user)
+        except ValueError as error:
+            flash(str(error), "error")
+            return redirect(url_for("users_page"))
+        print(f"[ADMIN] invite created for {name!r} (reset={reset}) by {g.user!r}")
+        return render_template("invite_created.html", name=name, reset=reset,
+                               url=base_url() + "admin/invite/" + token, hours=auth.INVITE_HOURS)
+
+    @app.post(PREFIX + "/users/invite")
+    @login_required
+    def invite_user():
+        name = request.form.get("name", "").strip()
+        if name in auth.load_users():
+            flash(f"{name} はすでにいます。パスワードや認証アプリを作り直すときは、一覧の「再設定URLを作る」を使ってください", "error")
+            return redirect(url_for("users_page"))
+        return show_invite(name, reset=False)
+
+    @app.post(PREFIX + "/users/<name>/reset")
+    @login_required
+    def reset_user(name):
+        if name not in auth.load_users():
+            abort(404)
+        return show_invite(name, reset=True)
+
+    @app.post(PREFIX + "/users/<name>/remove")
+    @login_required
+    def remove_user(name):
+        users = auth.load_users()
+        if name not in users:
+            abort(404)
+        if name == g.user:
+            flash("自分自身は削除できません", "error")
+        elif len(users) <= 1:
+            flash("最後の1人は削除できません", "error")
+        else:
+            auth.remove_user(name)
+            print(f"[ADMIN] user {name!r} removed by {g.user!r}")
+            flash(f"{name} を削除しました（ログイン中でも次の操作でログアウトされます）", "ok")
+        return redirect(url_for("users_page"))
+
+    @app.post(PREFIX + "/invites/<key>/revoke")
+    @login_required
+    def revoke_invite(key):
+        if auth.revoke_invite(key):
+            print(f"[ADMIN] invite {key[:8]} revoked by {g.user!r}")
+            flash("招待URLを取り消しました", "ok")
+        return redirect(url_for("users_page"))
+
+    # --- invitation landing (no login) ---------------------------------------
+
+    @app.route(PREFIX + "/invite/<token>", methods=["GET", "POST"])
+    def invite(token):
+        keys = ("ip:" + client_ip(),)
+        if limiter.blocked(*keys):
+            return render_template("invite_invalid.html", blocked=True), 429
+        entry = auth.find_invite(token)
+        if entry is None:
+            # 鍵は推測できない長さだが、総当たりの試行はログインと同じ回数制限に数える。
+            limiter.fail(*keys)
+            print(f"[ADMIN] invalid invite link ip={client_ip()}")
+            return render_template("invite_invalid.html", blocked=False), 404
+        error = None
+        if request.method == "POST":
+            step = request.form.get("step")
+            if step == "password":
+                try:
+                    auth.start_enrollment(token, request.form.get("password", "")[:200],
+                                          request.form.get("confirm", "")[:200])
+                    return redirect(url_for("invite", token=token))
+                except ValueError as problem:
+                    error = str(problem)
+            elif step == "restart":
+                auth.restart_enrollment(token)
+                return redirect(url_for("invite", token=token))
+            elif step == "code":
+                name = auth.finish_enrollment(token, request.form.get("code", "")[:20])
+                if name:
+                    session.clear()
+                    session.permanent = True
+                    session["user"] = name
+                    session["gen"] = auth.generation(name)
+                    print(f"[ADMIN] invite completed user={name!r} ip={client_ip()}")
+                    flash("設定が終わりました。次回からは名前・パスワード・認証アプリの6桁でログインします", "ok")
+                    return redirect(url_for("dashboard"))
+                limiter.fail(*keys)
+                error = "6桁が一致しません。認証アプリに今表示されている6桁を入力してください"
+            entry = auth.find_invite(token) or entry
+        if entry.get("totp"):
+            import segno
+            uri = auth.totp_uri(entry["name"], entry["totp"])
+            qr = segno.make(uri, error="m").svg_data_uri(scale=5, dark="#081b36", light="#ffffff")
+            key = " ".join(entry["totp"][i:i + 4] for i in range(0, len(entry["totp"]), 4))
+            return render_template("invite_code.html", entry=entry, qr=qr, key=key, error=error), \
+                (401 if error else 200)
+        return render_template("invite_password.html", entry=entry, error=error,
+                               min_password=auth.MIN_PASSWORD), (400 if error else 200)
 
     @app.errorhandler(400)
     @app.errorhandler(404)

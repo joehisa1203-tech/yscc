@@ -11,6 +11,8 @@ Break one on purpose and the matching test must fail, e.g.:
 - remove limiter.blocked() from the login view                      -> LoginTest
 - log in right after the password (skip the code step)              -> TwoFactorTest
 - drop the "step <= totpStep" replay check in auth._verify_totp     -> TwoFactorTest
+- let an invite link be used twice / ignore its expiry               -> InviteTest
+- drop @login_required from the invite_user view                     -> InviteTest
 """
 from __future__ import annotations
 
@@ -291,7 +293,7 @@ class LoginTest(AdminWebCase):
 
     def test_changing_the_password_ends_existing_logins(self):
         self.login()
-        self.auth.set_password("editor", "another long password")
+        self.auth.set_password("editor", "another long password", totp_secret=SECRET)
         self.assertEqual(self.client.get("/admin/").status_code, 302)
 
     def test_only_a_hash_is_stored(self):
@@ -300,7 +302,7 @@ class LoginTest(AdminWebCase):
 
     def test_short_passwords_are_refused(self):
         with self.assertRaises(ValueError):
-            self.auth.set_password("editor", "short")
+            self.auth.set_password("editor", "short", totp_secret=SECRET)
 
     def test_pages_are_not_framed_cached_or_indexed(self):
         response = self.client.get("/admin/login")
@@ -351,7 +353,11 @@ class TwoFactorTest(AdminWebCase):
         self.assertEqual(self.code_step(self.code()).status_code, 401)
 
     def test_an_account_without_two_factor_cannot_log_in(self):
-        self.auth.set_password("nofactor", "correct horse battery")
+        # 今は作る経路が無いが、古いデータや手作業で混じった場合も通さない。
+        users = self.auth.load_users()
+        users["nofactor"] = dict(users["editor"])
+        users["nofactor"].pop("totp")
+        self.auth.save_users(users)
         response = self.password_step(name="nofactor")
         self.assertEqual(response.status_code, 403)
         self.assertEqual(self.client.get("/admin/").status_code, 302)
@@ -379,26 +385,141 @@ class TwoFactorTest(AdminWebCase):
             self.assertNotIn(SECRET, self.client.get(path).get_data(as_text=True))
 
 
-class EnrollCommandTest(AdminWebCase):
-    def test_saves_only_after_a_correct_code(self):
-        from automation.admin import users
-        import pyotp
-        with mock.patch.object(self.auth, "new_totp_secret", lambda: SECRET), \
-             mock.patch("builtins.input", lambda _p: pyotp.TOTP(SECRET).at(self.clock[0])), \
-             mock.patch("getpass.getpass", lambda _p: "another long password"), \
-             mock.patch("sys.stdout", new_callable=io.StringIO):
-            self.assertEqual(users.main(["add", "second"]), 0)
-        self.assertTrue(self.auth.has_totp("second"))
+TOKEN_RE = re.compile(r"/admin/invite/([A-Za-z0-9_-]{20,})")
 
-    def test_nothing_is_saved_when_the_code_never_matches(self):
+
+class InviteTest(AdminWebCase):
+    """招待URL: 管理者がボタンで作り、本人がブラウザだけで設定を終える。"""
+
+    def make_invite(self, name="client", path=None) -> str:
+        if self.client.get("/admin/").status_code != 200:
+            self.login()
+        page = self.client.post(path or "/admin/users/invite",
+                                data={"csrf": self.token("/admin/users"), "name": name})
+        self.assertEqual(page.status_code, 200)
+        return TOKEN_RE.search(page.get_data(as_text=True)).group(1)
+
+    def enroll(self, token, password="client long password"):
+        """別のブラウザ（クライアント）でURLを開き、パスワード→QR→6桁まで進める。"""
+        browser = self.app.test_client()
+        url = "/admin/invite/" + token
+        page = browser.get(url).get_data(as_text=True)
+        browser.post(url, data={"csrf": csrf_of(page), "step": "password",
+                                "password": password, "confirm": password})
+        page = browser.get(url).get_data(as_text=True)
+        secret = re.search(r'class="admin-key">([A-Z2-7 ]+)<', page).group(1).replace(" ", "")
+        import pyotp
+        done = browser.post(url, data={"csrf": csrf_of(page), "step": "code",
+                                       "code": pyotp.TOTP(secret).at(self.clock[0])})
+        return browser, done, secret
+
+    def test_a_client_sets_up_everything_in_the_browser(self):
+        token = self.make_invite()
+        browser, done, _ = self.enroll(token)
+        self.assertTrue(done.headers["Location"].endswith("/admin/"))
+        self.assertEqual(browser.get("/admin/").status_code, 200)
+        self.assertIn("client", self.auth.load_users())
+
+    def test_the_link_works_only_once(self):
+        token = self.make_invite()
+        self.enroll(token)
+        self.assertEqual(self.app.test_client().get("/admin/invite/" + token).status_code, 404)
+
+    def test_the_link_expires_after_a_day(self):
+        token = self.make_invite()
+        self.clock[0] += 24 * 3600 + 1
+        self.assertEqual(self.app.test_client().get("/admin/invite/" + token).status_code, 404)
+
+    def test_only_a_hash_of_the_link_is_stored(self):
+        token = self.make_invite()
+        stored = (config.ADMIN_DATA_DIR / "invites.json").read_text(encoding="utf-8")
+        self.assertNotIn(token, stored)
+
+    def test_a_wrong_code_does_not_create_the_account(self):
+        token = self.make_invite()
+        browser = self.app.test_client()
+        url = "/admin/invite/" + token
+        page = browser.get(url).get_data(as_text=True)
+        browser.post(url, data={"csrf": csrf_of(page), "step": "password",
+                                "password": "client long password", "confirm": "client long password"})
+        page = browser.get(url).get_data(as_text=True)
+        self.assertEqual(browser.post(url, data={"csrf": csrf_of(page), "step": "code",
+                                                 "code": "000000"}).status_code, 401)
+        self.assertNotIn("client", self.auth.load_users())
+        self.assertEqual(browser.get("/admin/").status_code, 302)
+
+    def test_mismatched_or_short_passwords_are_refused(self):
+        token = self.make_invite()
+        browser = self.app.test_client()
+        url = "/admin/invite/" + token
+        page = browser.get(url).get_data(as_text=True)
+        self.assertEqual(browser.post(url, data={"csrf": csrf_of(page), "step": "password",
+                                                 "password": "client long password",
+                                                 "confirm": "different long password"}).status_code, 400)
+        self.assertEqual(browser.post(url, data={"csrf": csrf_of(page), "step": "password",
+                                                 "password": "short", "confirm": "short"}).status_code, 400)
+
+    def test_the_setup_code_cannot_be_reused_to_log_in(self):
+        token = self.make_invite()
+        browser, _, secret = self.enroll(token)
+        import pyotp
+        used = pyotp.TOTP(secret).at(self.clock[0])
+        fresh = self.app.test_client()
+        page = fresh.get("/admin/login").get_data(as_text=True)
+        fresh.post("/admin/login", data={"csrf": csrf_of(page), "username": "client",
+                                         "password": "client long password"})
+        page = fresh.get("/admin/login/code").get_data(as_text=True)
+        self.assertEqual(fresh.post("/admin/login/code", data={"csrf": csrf_of(page),
+                                                               "code": used}).status_code, 401)
+
+    def test_making_an_invite_needs_a_login(self):
+        page = self.client.get("/admin/login").get_data(as_text=True)
+        response = self.client.post("/admin/users/invite", data={"csrf": csrf_of(page), "name": "x"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.auth.load_invites(), {})
+
+    def test_reset_replaces_password_and_app_only_when_finished(self):
+        token = self.make_invite("editor", path="/admin/users/editor/reset")
+        self.assertIn("editor", self.auth.load_users())
+        self.assertEqual(self.client.get("/admin/").status_code, 200)   # 完了までは今のままで使える
+        self.clock[0] += 60
+        self.enroll(token, password="brand new long password")
+        self.assertEqual(self.client.get("/admin/").status_code, 302)   # 古いログインは切れる
+        self.assertIsNone(self.auth.verify("editor", "correct horse battery"))
+        self.assertIsNotNone(self.auth.verify("editor", "brand new long password"))
+
+    def test_guessing_links_is_throttled(self):
+        token = self.make_invite()
+        stranger = self.app.test_client()
+        for _ in range(5):
+            stranger.get("/admin/invite/" + "x" * 43)
+        self.assertEqual(stranger.get("/admin/invite/" + token).status_code, 429)
+
+    def test_an_admin_cannot_remove_themselves(self):
+        self.login()
+        self.client.post("/admin/users/editor/remove", data={"csrf": self.token("/admin/users")})
+        self.assertIn("editor", self.auth.load_users())
+
+    def test_removing_a_user_also_drops_their_pending_invite(self):
+        token = self.make_invite("client")
+        self.enroll(token)
+        self.make_invite("client", path="/admin/users/client/reset")
+        self.client.post("/admin/users/client/remove", data={"csrf": self.token("/admin/users")})
+        self.assertNotIn("client", self.auth.load_users())
+        self.assertEqual(self.auth.load_invites(), {})
+
+    def test_a_revoked_link_stops_working(self):
+        token = self.make_invite()
+        key = self.auth.token_hash(token)
+        self.client.post(f"/admin/invites/{key}/revoke", data={"csrf": self.token("/admin/users")})
+        self.assertEqual(self.app.test_client().get("/admin/invite/" + token).status_code, 404)
+
+    def test_the_vps_command_prints_a_working_link(self):
         from automation.admin import users
-        with mock.patch.object(self.auth, "new_totp_secret", lambda: SECRET), \
-             mock.patch("builtins.input", lambda _p: "000000" if self.code() != "000000" else "111111"), \
-             mock.patch("getpass.getpass", lambda _p: "another long password"), \
-             mock.patch("sys.stdout", new_callable=io.StringIO):
-            with self.assertRaises(SystemExit):
-                users.main(["add", "third"])
-        self.assertNotIn("third", self.auth.load_users())
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(users.main(["invite", "first"]), 0)
+        token = TOKEN_RE.search(out.getvalue()).group(1)
+        self.assertEqual(self.app.test_client().get("/admin/invite/" + token).status_code, 200)
 
 
 class PublishButtonTest(AdminWebCase):
