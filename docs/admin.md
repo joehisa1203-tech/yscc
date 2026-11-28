@@ -65,6 +65,11 @@ posts.json に入る → 記事ページ・sitemap を作り直す → /var/www/
 
 | 対策 | 実装 | 外すと |
 |---|---|---|
+| **二段階認証（認証アプリの6桁、TOTP）を全員に必須** | `app.login` → `app.login_code`、`auth.verify_totp` | パスワードが漏れただけで入られる（`TwoFactorTest` が落ちる） |
+| 二段階認証が未登録のアカウントはログイン不可 | `app.login`（403） | 登録し忘れたアカウントがパスワードだけで入れる |
+| 一度通ったコードは同じ人に二度通さない（登録時に打ったコードも） | `totpStep` | 盗み見たコードを30秒以内に使い回される |
+| パスワードの後、6桁は5分以内 | `PENDING_SECONDS` | パスワードだけ通った状態が残り続ける |
+| 6桁の失敗もパスワードの失敗と同じ回数制限に数える | `auth.Throttle` | パスワードを知る人が6桁を総当たりできる |
 | パスワードは scrypt ハッシュだけ保存 | `auth.set_password`（werkzeug） | 漏えい時に平文が出る |
 | 12文字以上 | `auth.MIN_PASSWORD` | 短いパスワードが総当たりで破られる |
 | 同じIPか同じ名前で5回失敗したら15分止める | `auth.Throttle` | 総当たりが無制限になる（`LoginTest` が落ちる） |
@@ -81,18 +86,38 @@ posts.json に入る → 記事ページ・sitemap を作り直す → /var/www/
 - Cookie の署名鍵（`admin-data/session.key`）は初回起動時にアプリが乱数で作る。値は表示しない。
   消すと全員ログアウトされるだけで、復旧作業は要らない。
 
+### 二段階認証（2026-11-28 追加。利用者の要望で、VPN・IP制限ではなくこれだけを入れた）
+
+- **登録はVPS上のコマンドだけ。** Webに登録画面を置くと、パスワードを盗んだ人が自分の
+  認証アプリを登録できてしまう。VPSに入るにはSSH鍵が要るので、登録・再登録の経路も守られる。
+- 登録コマンドは秘密鍵を作り、QRコード（読めないときは英数字のキー）を**その端末にだけ**表示する。
+  本人が認証アプリで読み取り、6桁を正しく入れたときだけ保存する。読み取りに失敗したまま
+  保存すると、誰もログインできなくなるため。
+- 秘密鍵は `admin-data/users.json`（権限600・git管理外・公開ディレクトリ外）に置く。
+  照合に元の値が要るのでハッシュにはできない。**このファイルが漏れると二段階目が意味を失う**ので、
+  バックアップを作るときも同じ扱いにする。
+- 時計のずれは前後30秒まで許す（`TOTP_DRIFT`）。
+- **スマホを失くした・機種変更したら**、VPSで `users totp <名前>` を実行して登録し直す。
+  以前のアプリのコードは使えなくなり、既存のログインも切れる。バックアップコードは作っていない
+  （秘密情報を増やさないため。再登録はSSHで行える）。
+
 ## 管理者アカウント
 
 画面からは作れない（登録画面を公開URLに置かないため）。VPS上で次を実行し、
 **パスワードは本人が入力する**（表示されない入力欄。こちらで生成・代理入力はしない）。
+`add` はパスワードの後にQRコードを表示するので、スマホの認証アプリで読み取って6桁を入れる。
 
 ```bash
 cd /home/ubuntu/BLOG/ycss
-docker compose run --rm -it --entrypoint python admin -m automation.admin.users add <名前>
-docker compose run --rm -it --entrypoint python admin -m automation.admin.users passwd <名前>   # 変更
-docker compose run --rm --entrypoint python admin -m automation.admin.users list
-docker compose run --rm --entrypoint python admin -m automation.admin.users remove <名前>
+sudo docker compose exec admin python -m automation.admin.users add <名前>     # 新規（パスワード＋認証アプリ）
+sudo docker compose exec admin python -m automation.admin.users passwd <名前>  # パスワード変更
+sudo docker compose exec admin python -m automation.admin.users totp <名前>    # 認証アプリの登録し直し
+sudo docker compose exec admin python -m automation.admin.users list
+sudo docker compose exec admin python -m automation.admin.users remove <名前>
 ```
+
+`exec` は動いている admin コンテナの中で実行する（`run` で別のコンテナを立てると、
+ポート設定は付かないが同じ `admin-data/` を書くので、どちらでも結果は同じ）。
 
 ## 運用
 

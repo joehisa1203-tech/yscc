@@ -5,9 +5,14 @@
   実行し、**本人がパスワードを入力する**（こちらで決めたり代わりに入力したりしない）。
 - 同じIP・同じ名前で失敗が続いたら一定時間ログインを受け付けない。公開URLに置く
   ログイン画面は総当たりの的になるため。
+- **二段階認証（認証アプリの6桁コード、TOTP）は全員に必須**（2026-11-28 利用者の要望）。
+  パスワードだけではログインできない。登録はVPS上のコマンドだけで行い、Webに登録画面を置かない
+  （置くと、パスワードを盗んだ人が自分の認証アプリを登録できてしまう）。
+  一度使ったコードは同じ人に二度通さない（盗み見たコードの使い回しを防ぐ）。
 """
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import secrets
@@ -17,11 +22,16 @@ from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pyotp
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from automation.app import config
 
 MIN_PASSWORD = 12
+TOTP_ISSUER = "BLUE COURT"
+TOTP_PERIOD = 30
+# 前後1コマ（±30秒）までずれを許す。スマホの時計のずれと入力にかかる時間のため。
+TOTP_DRIFT = 1
 MAX_FAILURES = 5          # この回数失敗したら
 WINDOW_SECONDS = 15 * 60  # この時間ログインを止める
 NAME_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")
@@ -53,7 +63,8 @@ def valid_name(name: str) -> bool:
     return 1 <= len(name) <= 40 and set(name) <= NAME_CHARS
 
 
-def set_password(name: str, password: str) -> None:
+def set_password(name: str, password: str, totp_secret: str | None = None) -> None:
+    """パスワードを設定する。totp_secret を渡すと二段階認証も同時に登録する（新規作成用）。"""
     if not valid_name(name):
         raise ValueError("名前は英数字と _ - . で40文字以内にしてください")
     if len(password) < MIN_PASSWORD:
@@ -61,10 +72,82 @@ def set_password(name: str, password: str) -> None:
     users = load_users()
     entry = users.get(name, {"createdAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat()})
     entry["hash"] = generate_password_hash(password)
+    if totp_secret is not None:
+        entry["totp"] = totp_secret
+        entry["totpStep"] = current_step()
     # パスワードを変えたら、その人の既存のログイン（セッション）を無効にするための番号。
     entry["generation"] = int(entry.get("generation", 0)) + 1
     users[name] = entry
     save_users(users)
+
+
+def set_totp(name: str, totp_secret: str) -> None:
+    """認証アプリを登録し直す（スマホを替えた・失くした）。既存のログインは無効になる。"""
+    users = load_users()
+    if name not in users:
+        raise ValueError(f"{name} はありません")
+    users[name]["totp"] = totp_secret
+    users[name]["totpStep"] = current_step()
+    users[name]["generation"] = int(users[name].get("generation", 0)) + 1
+    save_users(users)
+
+
+# --- two-factor (TOTP) --------------------------------------------------------
+
+def new_totp_secret() -> str:
+    """認証アプリ用の秘密鍵。登録コマンドの中でだけ作り、本人の端末にだけ表示する。"""
+    return pyotp.random_base32()
+
+
+def totp_uri(name: str, secret: str) -> str:
+    return pyotp.TOTP(secret, interval=TOTP_PERIOD).provisioning_uri(name=name, issuer_name=TOTP_ISSUER)
+
+
+def current_step(now: float | None = None) -> int:
+    return int(time.time() if now is None else now) // TOTP_PERIOD
+
+
+def code_matches(secret: str, code: str, now: float | None = None) -> int | None:
+    """コードが合えば、そのコードの時間コマ番号を返す。合わなければ None。"""
+    code = "".join(ch for ch in code if ch.isdigit())
+    if len(code) != 6:
+        return None
+    totp = pyotp.TOTP(secret, interval=TOTP_PERIOD)
+    step = current_step(now)
+    for candidate in range(step - TOTP_DRIFT, step + TOTP_DRIFT + 1):
+        if hmac.compare_digest(totp.at(candidate * TOTP_PERIOD), code):
+            return candidate
+    return None
+
+
+def has_totp(name: str) -> bool:
+    return bool(load_users().get(name, {}).get("totp"))
+
+
+_TOTP_MUTEX = threading.Lock()
+
+
+def verify_totp(name: str, code: str, now: float | None = None) -> bool:
+    """二段階目の確認。成功したらそのコマを使用済みにし、同じコードを二度通さない。
+
+    読んで・比べて・書く間を排他にする。同時に同じコードが2回届いたとき、両方を
+    通さないため（gunicorn は1プロセス・複数スレッドなので、プロセス内のロックで足りる）。
+    """
+    with _TOTP_MUTEX:
+        return _verify_totp(name, code, now)
+
+
+def _verify_totp(name: str, code: str, now: float | None) -> bool:
+    users = load_users()
+    entry = users.get(name)
+    if not entry or not entry.get("totp"):
+        return False
+    step = code_matches(entry["totp"], code, now)
+    if step is None or step <= int(entry.get("totpStep", -1)):
+        return False
+    entry["totpStep"] = step
+    save_users(users)
+    return True
 
 
 def remove_user(name: str) -> bool:

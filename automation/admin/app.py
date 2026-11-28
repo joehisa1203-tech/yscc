@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hmac
 import secrets
+import time
 from datetime import timedelta
 from functools import wraps
 
@@ -21,6 +22,8 @@ from automation.app import config, drafts, writer
 from . import auth
 
 PREFIX = "/admin"
+# パスワードが通ってから6桁を入れるまでの猶予。過ぎたらパスワードからやり直し。
+PENDING_SECONDS = 5 * 60
 
 
 def create_app(throttle: auth.Throttle | None = None) -> Flask:
@@ -116,11 +119,50 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
             print(f"[ADMIN] login failed user={name!r} ip={client_ip()}")
             return render_template("login.html", no_users=False,
                                    error="名前かパスワードが違います"), 401
-        limiter.clear(*keys)
+        if not entry.get("totp"):
+            # 二段階認証は必須。未登録のアカウントはパスワードが合ってもログインさせない。
+            print(f"[ADMIN] login refused (no two-factor) user={name!r} ip={client_ip()}")
+            return render_template("login.html", no_users=False,
+                                   error="このアカウントは二段階認証が未登録です。VPSで登録してください"), 403
+        # パスワードはここまで。ログイン済みにはせず、6桁の確認待ちとして覚えておく。
+        # 失敗回数はまだ消さない（パスワードを知る人がコードを総当たりする場合も数える）。
         session.clear()  # ログイン前のセッションを引き継がない
+        session["pending"] = {"user": name, "gen": int(entry.get("generation", 0)), "at": time.time()}
+        return redirect(url_for("login_code"))
+
+    def pending_login() -> dict | None:
+        pending = session.get("pending")
+        if not pending or time.time() - float(pending.get("at", 0)) > PENDING_SECONDS:
+            return None
+        if auth.generation(pending.get("user", "")) != pending.get("gen"):
+            return None
+        return pending
+
+    @app.route(PREFIX + "/login/code", methods=["GET", "POST"])
+    def login_code():
+        pending = pending_login()
+        if pending is None:
+            session.clear()
+            return redirect(url_for("login"))
+        name = pending["user"]
+        if request.method != "POST":
+            return render_template("login_code.html", error=None)
+        keys = ("ip:" + client_ip(), "user:" + name)
+        if limiter.blocked(*keys):
+            session.clear()
+            print(f"[ADMIN] login blocked (too many failures) user={name!r} ip={client_ip()}")
+            return render_template("login.html", no_users=False,
+                                   error="失敗が続いたため、しばらくログインできません。15分ほど待ってください"), 429
+        if not auth.verify_totp(name, request.form.get("code", "")[:20]):
+            limiter.fail(*keys)
+            print(f"[ADMIN] two-factor failed user={name!r} ip={client_ip()}")
+            return render_template("login_code.html",
+                                   error="コードが違うか、すでに使われたコードです。次に表示される6桁を入力してください"), 401
+        limiter.clear(*keys)
+        session.clear()
         session.permanent = True
         session["user"] = name
-        session["gen"] = int(entry.get("generation", 0))
+        session["gen"] = pending["gen"]
         print(f"[ADMIN] login ok user={name!r} ip={client_ip()}")
         return redirect(url_for("dashboard"))
 

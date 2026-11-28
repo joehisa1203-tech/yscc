@@ -9,6 +9,8 @@ Break one on purpose and the matching test must fail, e.g.:
 - make drafts.create_for() also call publisher.rebuild_and_ship()  -> DraftIsNotPublicTest
 - drop the problems() check from drafts.publish()                   -> PublishTest
 - remove limiter.blocked() from the login view                      -> LoginTest
+- log in right after the password (skip the code step)              -> TwoFactorTest
+- drop the "step <= totpStep" replay check in auth._verify_totp     -> TwoFactorTest
 """
 from __future__ import annotations
 
@@ -210,6 +212,9 @@ def csrf_of(html: str) -> str:
     return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
 
 
+SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"  # テスト専用の固定値（本物の鍵ではない）
+
+
 class AdminWebCase(unittest.TestCase):
     def setUp(self):
         self.box = sandbox()
@@ -218,16 +223,37 @@ class AdminWebCase(unittest.TestCase):
         cookie = mock.patch.object(config, "ADMIN_COOKIE_SECURE", False)
         cookie.start()
         self.addCleanup(cookie.stop)
+        # 時計を止めて、30秒ごとに変わる6桁を思いどおりに作る。
+        self.clock = [1_800_000_000.0]
+        clock = mock.patch("time.time", lambda: self.clock[0])
+        clock.start()
+        self.addCleanup(clock.stop)
         from automation.admin import app as admin_app, auth
         self.auth = auth
-        auth.set_password("editor", "correct horse battery")
+        auth.set_password("editor", "correct horse battery", totp_secret=SECRET)
         self.app = admin_app.create_app()
         self.client = self.app.test_client()
 
-    def login(self, password="correct horse battery", name="editor"):
+    def code(self, offset_steps: int = 0) -> str:
+        import pyotp
+        return pyotp.TOTP(SECRET).at(self.clock[0] + 30 * offset_steps)
+
+    def password_step(self, password="correct horse battery", name="editor"):
         page = self.client.get("/admin/login").get_data(as_text=True)
         return self.client.post("/admin/login", data={
             "csrf": csrf_of(page), "username": name, "password": password})
+
+    def code_step(self, code: str):
+        page = self.client.get("/admin/login/code").get_data(as_text=True)
+        return self.client.post("/admin/login/code", data={"csrf": csrf_of(page), "code": code})
+
+    def login(self, password="correct horse battery", name="editor"):
+        """パスワード→6桁の両方を通す。登録時のコマは使用済みなので、次のコマへ進めてから。"""
+        first = self.password_step(password, name)
+        if first.status_code != 302 or not first.headers["Location"].endswith("/admin/login/code"):
+            return first
+        self.clock[0] += 30
+        return self.code_step(self.code())
 
     def token(self, path="/admin/"):
         return csrf_of(self.client.get(path).get_data(as_text=True))
@@ -281,6 +307,98 @@ class LoginTest(AdminWebCase):
         self.assertEqual(response.headers["X-Frame-Options"], "DENY")
         self.assertIn("noindex", response.headers["X-Robots-Tag"])
         self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+
+class TwoFactorTest(AdminWebCase):
+    """二段階認証。パスワードだけでは入れないこと、コードの総当たり・使い回しを止めること。"""
+
+    def test_the_password_alone_does_not_log_in(self):
+        response = self.password_step()
+        self.assertTrue(response.headers["Location"].endswith("/admin/login/code"))
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+        self.assertIn("/admin/login", self.client.get("/admin/").headers["Location"])
+
+    def test_the_right_code_logs_in(self):
+        self.assertTrue(self.login().headers["Location"].endswith("/admin/"))
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+
+    def test_a_wrong_code_does_not(self):
+        self.password_step()
+        self.clock[0] += 30
+        wrong = "000000" if self.code() != "000000" else "111111"
+        self.assertEqual(self.code_step(wrong).status_code, 401)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+
+    def test_repeated_wrong_codes_lock_out_even_the_right_code(self):
+        self.password_step()
+        self.clock[0] += 30
+        wrong = "000000" if self.code() != "000000" else "111111"
+        for _ in range(5):
+            self.code_step(wrong)
+        self.assertEqual(self.code_step(self.code()).status_code, 429)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+
+    def test_a_used_code_cannot_be_used_again(self):
+        self.login()
+        used = self.code()
+        self.client.post("/admin/logout", data={"csrf": self.token()})
+        self.password_step()
+        self.assertEqual(self.code_step(used).status_code, 401)   # 同じコマのコードは二度通らない
+
+    def test_the_code_from_enrollment_is_already_used(self):
+        # 登録時に打ったコードを盗み見られても、そのままログインには使えない。
+        self.password_step()
+        self.assertEqual(self.code_step(self.code()).status_code, 401)
+
+    def test_an_account_without_two_factor_cannot_log_in(self):
+        self.auth.set_password("nofactor", "correct horse battery")
+        response = self.password_step(name="nofactor")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+
+    def test_the_code_step_expires(self):
+        self.password_step()
+        self.clock[0] += 301
+        response = self.client.get("/admin/login/code")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.headers["Location"].endswith("/admin/login"))
+
+    def test_the_code_page_needs_the_password_first(self):
+        self.assertEqual(self.client.get("/admin/login/code").status_code, 302)
+
+    def test_clock_drift_of_one_step_is_allowed_but_not_more(self):
+        self.clock[0] += 300
+        now = self.clock[0]
+        self.assertIsNotNone(self.auth.code_matches(SECRET, self.code(-1), now))
+        self.assertIsNotNone(self.auth.code_matches(SECRET, self.code(+1), now))
+        self.assertIsNone(self.auth.code_matches(SECRET, self.code(-3), now))
+
+    def test_the_secret_is_not_shown_on_any_page(self):
+        self.login()
+        for path in ("/admin/", "/admin/login", "/admin/login/code"):
+            self.assertNotIn(SECRET, self.client.get(path).get_data(as_text=True))
+
+
+class EnrollCommandTest(AdminWebCase):
+    def test_saves_only_after_a_correct_code(self):
+        from automation.admin import users
+        import pyotp
+        with mock.patch.object(self.auth, "new_totp_secret", lambda: SECRET), \
+             mock.patch("builtins.input", lambda _p: pyotp.TOTP(SECRET).at(self.clock[0])), \
+             mock.patch("getpass.getpass", lambda _p: "another long password"), \
+             mock.patch("sys.stdout", new_callable=io.StringIO):
+            self.assertEqual(users.main(["add", "second"]), 0)
+        self.assertTrue(self.auth.has_totp("second"))
+
+    def test_nothing_is_saved_when_the_code_never_matches(self):
+        from automation.admin import users
+        with mock.patch.object(self.auth, "new_totp_secret", lambda: SECRET), \
+             mock.patch("builtins.input", lambda _p: "000000" if self.code() != "000000" else "111111"), \
+             mock.patch("getpass.getpass", lambda _p: "another long password"), \
+             mock.patch("sys.stdout", new_callable=io.StringIO):
+            with self.assertRaises(SystemExit):
+                users.main(["add", "third"])
+        self.assertNotIn("third", self.auth.load_users())
 
 
 class PublishButtonTest(AdminWebCase):

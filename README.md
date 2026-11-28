@@ -19,7 +19,7 @@ GitHub: https://github.com/joehisa1203-tech/yscc （push先はここだけ。`so
 
 1. VPSの `scheduler` コンテナが毎日 `PUBLISH_AT`（既定 10:10 JST）に、その日の下書きを1本作ります。
    本文はOpenAIが書き、Google Driveの共有ドライブから未使用の写真を1枚付けます。
-2. 管理者が https://yscc.joeai.co.jp/admin/ にログインし、内容を確認・編集・写真を差し替えます。
+2. 管理者が https://yscc.joeai.co.jp/admin/ にログイン（パスワード＋スマホの認証アプリの6桁）し、内容を確認・編集・写真を差し替えます。
 3. 「保存して公開する」で、サイト（このVPSのnginx）に掲載し、GitHubへpushします。
    押さなければ公開されず、日が過ぎても下書きのまま残ります。公開済みの記事は非公開にも戻せます。
 

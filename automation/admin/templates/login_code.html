@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}確認コード{% endblock %}
+{% block content %}
+<section class="admin-panel admin-login">
+<p class="eyebrow"><span></span> TWO-FACTOR</p>
+<h1>確認コードを入力</h1>
+<p class="admin-note">スマホの認証アプリに表示されている「BLUE COURT」の6桁を入力してください。5分以内に入力しないと、パスワードからやり直しになります。</p>
+{% if error %}<p class="admin-flash error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="{{ url_for('login_code') }}" class="admin-form">
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label for="code">6桁のコード</label>
+<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+<button class="btn btn-orange" type="submit">確認してログイン <span>→</span></button>
+</form>
+<p class="admin-note"><a class="admin-link" href="{{ url_for('login') }}">パスワードの入力からやり直す</a></p>
+</section>
+{% endblock %}
