@@ -1,5 +1,20 @@
-/* 管理画面の配置。色・文字・角丸は /site.css のトークンだけを使う（docs/design.md「管理画面」）。
+/* 管理画面の配置。色は /site.css のトークンを使う（docs/design.md「管理画面」）。
+   書体・角丸・ボタンは管理画面だけ読みやすさ優先で上書きする（公開サイトのポスター調は毎日の入力に向かない）。
    影は使わない。状態は色と文字の両方で示す。 */
+:root{--sans:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;--latin:"Inter","Noto Sans JP",system-ui,sans-serif;--radius:4px}
+body{font-weight:400}
+.adm h1,.adm h2,.adm h3,.adm h4{font-weight:700}
+.adm a{color:var(--blue)}
+.adm a:hover{text-decoration:underline;text-underline-offset:3px}
+.adm :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.adm .num{font-family:var(--latin);font-weight:600;letter-spacing:0}
+.adm .btn{min-height:48px;padding:0 24px;border:1px solid transparent;border-radius:var(--radius);font:700 15px/1.2 var(--sans);white-space:nowrap;text-decoration:none}
+.adm .btn-primary{background:var(--blue);color:var(--white)}
+.adm .btn-primary:hover{background:var(--blue-deep)}
+.adm .btn-secondary{background:var(--white);color:var(--ink);border-color:var(--ink)}
+.adm .btn-secondary:hover{background:var(--paper)}
+.adm .btn-sm{min-height:40px;padding:0 16px;font-size:14px}
+.adm .tag{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border:1px solid var(--line);border-radius:var(--radius);font:600 12px/1.6 var(--sans);letter-spacing:.04em;color:var(--ink-2);white-space:nowrap}
 .adm{background:var(--paper);min-height:100vh;display:grid;grid-template-columns:240px minmax(0,1fr)}
 .adm-guest{display:block}
 .adm-side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:var(--white);border-right:1px solid var(--line);padding:24px 16px}

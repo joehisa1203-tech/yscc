@@ -180,14 +180,29 @@ class ArticlePageTest(unittest.TestCase):
     def test_article_without_a_photo_is_unchanged(self):
         daily_blog = publisher.load_daily_blog()
         html = daily_blog.page(self.post())
-        self.assertNotIn('<figure class="post-photo">', html)  # the CSS rule is always present
+        self.assertNotIn('class="article-hero"', html)
+        self.assertNotIn("has-hero", html)                     # 写真を重ねる余白を取らない
         self.assertNotIn("og:image", html)
 
     def test_rejects_a_hero_path_outside_the_assets_folder(self):
         daily_blog = publisher.load_daily_blog()
         html = daily_blog.page(self.post({"src": "https://example.com/x.jpg", "alt": "x"}))
-        self.assertNotIn('<figure class="post-photo">', html)
+        self.assertNotIn('class="article-hero"', html)
         self.assertNotIn("example.com", html)
+
+    def test_listings_do_not_fill_missing_photos_with_a_placeholder(self):
+        # 写真の無い記事に代わりの画像や色の面を置かない（docs/design.md「写真の無い記事」）。
+        daily_blog = publisher.load_daily_blog()
+        plain = self.post()
+        older = dict(self.post(), id="2026-11-22-daily-football", date="2026-11-22")
+        index = daily_blog.blog_index([plain, older])
+        self.assertNotIn('class="media"', index)
+        self.assertIn('class="big-date"', index)               # 大きく見せる枠は特大の日付
+        self.assertIn('class="post-row"', index)               # 行は写真の列を持たない
+        with_photo = dict(older, hero={"src": "assets/photos/x.jpg", "alt": "写真"})
+        index = daily_blog.blog_index([plain, with_photo])
+        self.assertIn('class="post-row has-media"', index)
+        self.assertIn('src="../assets/photos/x.jpg"', index)
 
 
 if __name__ == "__main__":
