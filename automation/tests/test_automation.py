@@ -245,6 +245,7 @@ class ArticlePageTest(unittest.TestCase):
                      'class="panel guide-faq"'):
             self.assertIn(part, guide)
         self.assertNotIn("panel-label", guide)    # 面の見出しの上に英語のラベルを付けない（利用者の指定）
+        self.assertNotIn("top-club.jpg", guide)   # 「Y.S.C.C.横浜を知ろう」に写真を置かない（利用者の指定）
         arts = {"stadium-hodogaya.svg": "venue-art", "stadium-mitsuzawa.svg": "venue-art", "stadium-ysbase.svg": "panel-art"}
         for art, cls in arts.items():   # 会場ごとのスタジアムと YS-BASE の線画（scripts/draw_stadiums.py）
             self.assertIn(f'<figure class="{cls}"><img src="./assets/images/{art}"', guide)

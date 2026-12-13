@@ -108,17 +108,12 @@ button{font:inherit;color:inherit}
 .panel-stack>.panel{padding-right:0}
 .panel-stack>.panel+.panel{border-top:1px solid var(--ink)}
 .panel-title{font-size:18px;font-weight:700;line-height:1.5;letter-spacing:.06em}   /* 段の見出し「はじめての方へ」と同じ */
-.panel-photo{margin-bottom:22px}
-.panel-photo img{width:100%;aspect-ratio:3/2;object-fit:cover}
 .guide-note,.panel p{margin-top:10px;font-size:13px;line-height:1.9;color:var(--ink-2)}
 .panel>.link{margin-top:16px}
-.venues{margin-top:22px;border-top:1px solid var(--line)}
-.venue{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:24px;align-items:start;padding-top:20px}
-.venue>*{grid-column:2}
-.venue-art{grid-column:1;grid-row:1 / span 3;margin:0}   /* PC は会場ごとに1段: 左に線画、右に情報 */
-.venue+.venue{margin-top:20px;border-top:1px solid var(--line)}
-.panel-art{margin-bottom:18px}
-.venue-art img,.panel-art img{width:100%;height:auto}   /* scripts/draw_stadiums.py が描く線画（ロゴと同じ墨と白だけ） */
+.venues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-top:22px;border-top:1px solid var(--line)}   /* 2つの会場は横並び */
+.venue{padding-top:20px}
+.venue-art,.panel-art{margin-bottom:14px}
+.venue-art img,.panel-art img{width:100%;max-width:220px;height:auto}   /* scripts/draw_stadiums.py の線画。小さく添える（利用者の指定） */
 .venue h4{font-size:14px;font-weight:500}
 .venue dl{display:grid;grid-template-columns:64px 1fr;gap:2px 12px;margin-top:8px;font-size:13px;line-height:1.8}
 .venue dt{color:var(--ink-3)}
@@ -180,9 +175,6 @@ button{font:inherit;color:inherit}
   .menu-button{display:flex}
   .story-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .panel{padding-top:24px;padding-bottom:28px}   /* 左右は変えない（端を新着記事の格子にそろえたまま） */
-  .venue{display:block}
-  .venue-art{margin-bottom:14px}
-  .venue+.venue{margin-top:8px}
   .guide-faq{grid-template-columns:minmax(0,1fr);gap:20px}
   .footer-grid{grid-template-columns:1fr 1fr}
   .footer-about{grid-column:1 / -1}
@@ -192,6 +184,8 @@ button{font:inherit;color:inherit}
 
 /* ---- phone ---- */
 @media (max-width:760px){
+  .venues{grid-template-columns:minmax(0,1fr)}
+  .venue+.venue{margin-top:8px}
   .guide-top{grid-template-columns:minmax(0,1fr)}
   .panel-lead{padding-right:0;border-right:0}
   .panel-stack{border-top:1px solid var(--ink)}
