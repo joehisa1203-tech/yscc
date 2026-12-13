@@ -1,4 +1,4 @@
-# BLUE COURT blog automation（2026-11-28 から半自動。設計は docs/admin.md）
+# HAMA blog automation（2026-11-28 から半自動。設計は docs/admin.md）
 #   docker compose up -d scheduler      … 毎日 PUBLISH_AT に「下書き」を1本作る（公開はしない）
 #   docker compose up -d admin          … 管理画面。https://yscc.joeai.co.jp/admin/ で公開ボタンを押す
 #   docker compose run --rm publish     … 今日の下書きを今すぐ作る（公開はしない）

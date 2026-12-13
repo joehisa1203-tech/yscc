@@ -259,7 +259,7 @@ class BuildTest(unittest.TestCase):
             publisher.load_daily_blog().build()               # 2回目でも目印が残っていて差し替えられる
             self.assertEqual(top, (root / "index.html").read_text(encoding="utf-8"))
 
-    def test_the_top_page_leads_with_the_newest_post(self):
+    def test_the_top_page_starts_with_the_newest_posts(self):
         older = {"id": "2026-11-27-daily-football", "date": "2026-11-27", "category": "観戦ガイド",
                  "title": "古い記事", "summary": "古い要約", "body": ["本文"]}
         newer = dict(older, id="2026-11-28-daily-football", date="2026-11-28", title="新しい記事", summary="新しい要約")
@@ -268,8 +268,8 @@ class BuildTest(unittest.TestCase):
             top = (root / "index.html").read_text(encoding="utf-8")
         journal = top.split("<!-- build:journal -->")[1].split("<!-- /build:journal -->")[0]
         self.assertLess(journal.index("新しい記事"), journal.index("古い記事"))
-        self.assertIn('class="lead"', journal)                 # 最新は大きく
-        self.assertIn('class="story"', journal)                # 次からは目次
+        self.assertIn('class="story-grid"', journal)           # ヘッダーのすぐ下から記事の格子
+        self.assertNotIn('class="hero', top)                   # 見出し写真を置かない（利用者の判断）
         self.assertIn("No.002", journal)                       # 通し番号は古い順に 1 から
         self.assertIn("<!-- build:updated -->2026.11.28<!-- /build:updated -->", top)
 

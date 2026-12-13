@@ -1,4 +1,4 @@
-# BLUE COURT（Y.S.C.C.横浜 JFL応援メディア）
+# HAMA（Y.S.C.C.横浜 JFL応援メディア。2026-12-14 に BLUE COURT から改名）
 
 静的サイト + 毎日ブログの半自動公開（自動で下書き → 管理画面の公開ボタン）。公開URLは **https://yscc.joeai.co.jp/**
 （このVPSのnginxが `/var/www/yscc` を配信。vhostは `yscc.joeai.co.jp`、TLSはLet's Encrypt）。
@@ -62,7 +62,8 @@ GitHubへのpushは記録用（Renderは使っていない。`docs/status.md` �
 - **見た目の規範は `docs/design.md`。** CSSは公開サイトの `site.css` 1枚（管理画面は
   それに `automation/admin/static/admin.css` を重ねる）。**新しい色・角丸・影・グラデーションを
   発明しない。** `site.css` の `:root` の変数を使う。規範に無い値を足すなら先に `docs/design.md` を直す。
-  **公開サイトに青の面を置かない**（利用者の判断。青は管理画面だけ）。
+  **公開サイトに青の面を置かない**（利用者の判断）。管理画面も白基調で青は使わない。
+  **サイト名とロゴは利用者が4案から選んだ「HAMA」**（2026-12-14）。勝手に変えない。
 - **`index.html` のヘッダー・更新日・記事欄・フッターは生成物。**
   `<!-- build:header -->` 等の目印の間は `scripts/daily_blog.py` の `build()` が毎回書き換える。
   手で直すと次の公開で消える。

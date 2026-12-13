@@ -370,7 +370,7 @@ def publish(draft_id: str) -> dict:
         save_posts(posts)
         save([d for d in drafts if d["id"] != draft_id])
         staged.unlink(missing_ok=True)
-        result = publisher.rebuild_and_ship(f"content: publish BLUE COURT article {draft_id}")
+        result = publisher.rebuild_and_ship(f"content: publish HAMA article {draft_id}")
     print(f"[PUBLISH] {draft_id} published; {result['git']}")
     return result
 
@@ -404,7 +404,7 @@ def unpublish(post_id: str) -> dict:
         drafts.append(draft)
         save(drafts)
         save_posts([p for p in posts if p["id"] != post_id])
-        result = publisher.rebuild_and_ship(f"content: unpublish BLUE COURT article {post_id}")
+        result = publisher.rebuild_and_ship(f"content: unpublish HAMA article {post_id}")
     print(f"[UNPUBLISH] {post_id} moved back to drafts; {result['git']}")
     return result
 
@@ -412,5 +412,5 @@ def unpublish(post_id: str) -> dict:
 def create_today() -> dict | None:
     """scheduler / run_once の入口。"""
     date = publisher.today_jst()
-    print(f"[RUN] BLUE COURT draft for {date} (JST)")
+    print(f"[RUN] HAMA draft for {date} (JST)")
     return create_for(date)

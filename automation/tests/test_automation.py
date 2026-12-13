@@ -190,21 +190,24 @@ class ArticlePageTest(unittest.TestCase):
         self.assertNotIn('class="article-hero"', html)
         self.assertNotIn("example.com", html)
 
-    def test_the_logo_reads_as_blue_court(self):
-        # ロゴの O はボールの絵。読み上げでは「BLUE C URT」にならないよう、本来の名前を添える。
+    def test_the_logo_reads_as_hama(self):
+        # ロゴ「HAMA」の立体は CSS の影の重なり。読み上げは visually-hidden の名前だけにし、
+        # 見た目の文字は aria-hidden にする（docs/design.md「ロゴ」）。
         daily_blog = publisher.load_daily_blog()
         html = daily_blog.page(self.post())
-        self.assertIn('<span class="visually-hidden">BLUE COURT</span>', html)
-        self.assertIn('<span class="wordmark" aria-hidden="true">BLUE C<span class="ball" aria-hidden="true"></span>URT</span>', html)
+        self.assertIn('<span class="visually-hidden">HAMA</span><span class="logo" aria-hidden="true">HAMA</span>', html)
+        self.assertNotIn("BLUE COURT", html)                   # 旧名を残さない（利用者が作り直しを依頼）
 
     def test_listings_do_not_fill_missing_photos_with_a_placeholder(self):
-        # 写真の無い記事に代わりの画像や色の面を置かない（docs/design.md「写真の無い記事」）。
+        # 写真の無い記事を代わりの画像や関係の無い写真で埋めない。表紙は記事の見出しを組んだ文字の表紙
+        # （docs/design.md「部品」の記事の枠）。
         daily_blog = publisher.load_daily_blog()
         plain = self.post()
         older = dict(self.post(), id="2026-11-22-daily-football", date="2026-11-22")
         index = daily_blog.blog_index([plain, older])
         self.assertNotIn('class="media"', index)
-        self.assertIn('class="story"', index)                  # 写真の無い記事は文字だけの枠
+        self.assertNotIn("<img", index)                         # 写真の無い記事は img を出さない
+        self.assertIn('class="story"', index)                  # 文字の表紙の枠
         with_photo = dict(older, hero={"src": "assets/photos/x.jpg", "alt": "写真"})
         index = daily_blog.blog_index([plain, with_photo])
         self.assertIn('class="story has-media"', index)

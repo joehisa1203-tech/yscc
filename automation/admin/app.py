@@ -1,4 +1,4 @@
-"""BLUE COURT admin screen: log in, check the daily draft, press 公開.
+"""HAMA admin screen: log in, check the daily draft, press 公開.
 
 Served by gunicorn on 127.0.0.1:${ADMIN_PORT}; nginx forwards https://yscc.joeai.co.jp/admin/
 to it. Every route lives under /admin/ so nginx needs a single location.
@@ -177,7 +177,7 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
     @login_required
     def rebuild():
         with drafts.lock():
-            result = drafts.publisher.rebuild_and_ship("content: rebuild BLUE COURT site")
+            result = drafts.publisher.rebuild_and_ship("content: rebuild HAMA site")
         flash("公開サイトを書き出し直しました。" + result["git"], "ok" if result["pushed"] else "error")
         return redirect(url_for("dashboard"))
 
@@ -262,7 +262,7 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
         html = html.replace("../" + str(escape(marker)), photo_url)
         # 記事ページは /blog/ からの相対パスで CSS を読むので、基準を合わせる。
         html = html.replace("<head>", '<head><base href="/blog/">', 1)
-        banner = ('<div style="background:var(--orange);color:var(--navy);font-weight:800;padding:10px 16px;'
+        banner = ('<div style="background:var(--ink);color:var(--white);font-size:13px;font-weight:500;padding:10px 16px;'
                   'position:sticky;top:0;z-index:99">プレビュー（未公開）— この画面は公開サイトには出ていません</div>')
         html = html.replace("<body>", "<body>" + banner, 1)
         return Response(html, mimetype="text/html")

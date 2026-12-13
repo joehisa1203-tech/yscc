@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>{% block title %}管理画面{% endblock %} | BLUE COURT 管理画面</title>
+<meta name="robots" content="noindex,nofollow"><title>{% block title %}管理画面{% endblock %} | HAMA 管理画面</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500&amp;family=Bowlby+One&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap">
 <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
 <script defer src="{{ url_for('static', filename='admin.js') }}"></script>
 </head><body class="adm{% if not g.user %} adm-guest{% endif %}">
 <a class="skip-link" href="#main">本文へ移動</a>
 {% if g.user %}
 <aside class="adm-side" aria-label="管理メニュー">
-<a class="adm-brand" href="{{ url_for('dashboard') }}"><b>BLUE COURT</b><small>管理画面</small></a>
+<a class="adm-brand" href="{{ url_for('dashboard') }}"><span class="visually-hidden">HAMA</span><span class="logo" aria-hidden="true">HAMA</span><small>管理画面</small></a>
 <nav class="adm-nav">
 <a href="{{ url_for('dashboard') }}" {% if active == 'home' %}aria-current="page"{% endif %}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 4l7 5.5V17h-4.5v-4h-5v4H3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>ホーム</a>
 <a href="{{ url_for('dashboard') }}#drafts" {% if active == 'drafts' %}aria-current="page"{% endif %}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h7l3 3v11H5z M12 3v3h3 M7.5 10h5 M7.5 13h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>下書き</a>

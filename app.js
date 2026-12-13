@@ -1,4 +1,4 @@
-/* BLUE COURT — 公開サイトの小さな動き（メニュー、トップのロゴの出し入れ、ブログの絞り込み）。
+/* HAMA — 公開サイトの小さな動き（メニュー、ブログの絞り込み）。
    ページの中身は scripts/daily_blog.py の build() が書く。ここで組み立てない。 */
 (function () {
   "use strict";
@@ -16,14 +16,6 @@
     mobile.querySelectorAll("a").forEach(function (a) {
       a.addEventListener("click", function () { mobile.hidden = true; toggle.setAttribute("aria-expanded", "false"); });
     });
-  }
-
-  /* トップ：題字（巨大なロゴ）が見えている間は、ヘッダーの小さなロゴを隠す（同じロゴを2つ並べない） */
-  var masthead = document.querySelector(".masthead-logo");
-  if (masthead && "IntersectionObserver" in window) {
-    new IntersectionObserver(function (entries) {
-      document.body.classList.toggle("masthead-in-view", entries[0].isIntersecting);
-    }).observe(masthead);
   }
 
   /* blog index filter */
