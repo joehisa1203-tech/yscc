@@ -97,30 +97,37 @@ button{font:inherit;color:inherit}
 .story:hover>h2,.story:hover>h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.25em}
 .story>.meta{margin-top:6px}
 
-/* ---- はじめての方へ（会場・FAQ・クラブ。罫で区切った3段） ---- */
+/* ---- はじめての方へ（スタジアム・クラブ・YS-BASE・よくある質問。罫で区切った面。docs/design.md「トップ」） ---- */
 .guide{margin-top:var(--section)}
-.guide-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 48px;border-top:1px solid var(--ink)}
-.guide-col{padding-top:24px}
-.guide-sub{font-size:16px;font-weight:700;letter-spacing:.06em}
-.guide-photo{margin-top:18px}
-.guide-photo img{width:100%;aspect-ratio:3/2;object-fit:cover}
+/* MUNDIAL のトップのように、1px の墨の罫で区切った面の組み合わせ。左右の端は新着記事の格子とそろえる（--grid） */
+.guide-frame{max-width:var(--grid);margin-inline:auto}
+.guide-top{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+.panel{padding:28px 28px 32px}
+.panel-lead{padding-left:0;border-right:1px solid var(--ink)}
+.panel-stack{display:grid;grid-template-rows:auto 1fr}
+.panel-stack>.panel{padding-right:0}
+.panel-stack>.panel+.panel{border-top:1px solid var(--ink)}
+.panel-label{color:var(--ink-3)}
+.panel-title{margin-top:6px;font-size:22px;font-weight:500;line-height:1.45;letter-spacing:.04em}
+.guide-photo,.panel-photo{margin-bottom:22px}
+.guide-photo img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.panel-photo img{width:100%;aspect-ratio:3/2;object-fit:cover}
 .guide-photo figcaption{margin-top:8px;font-family:var(--latin);font-size:11px;color:var(--ink-3)}
-.guide-note{margin-top:16px;font-size:13px;color:var(--ink-2)}
-.venue{padding:18px 0;border-bottom:1px solid var(--line)}
-.venue:first-of-type{margin-top:8px;border-top:1px solid var(--line)}
-.venue h4{font-size:14px}
+.guide-note,.panel p:not(.panel-label){margin-top:10px;font-size:13px;line-height:1.9;color:var(--ink-2)}
+.panel>.link{margin-top:16px}
+.venues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-top:22px;border-top:1px solid var(--line)}
+.venue{padding-top:16px}
+.venue h4{font-size:14px;font-weight:500}
 .venue dl{display:grid;grid-template-columns:64px 1fr;gap:2px 12px;margin-top:8px;font-size:13px;line-height:1.8}
 .venue dt{color:var(--ink-3)}
 .venue-links{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px}
-.qa-list{margin-top:18px;border-top:1px solid var(--line)}
-.qa{display:grid;grid-template-columns:36px minmax(0,1fr);gap:2px 8px;padding:18px 0;border-bottom:1px solid var(--line)}
+.guide-faq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.45fr);gap:28px;padding-left:0;padding-right:0;border-bottom:1px solid var(--ink)}
+.qa-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 28px}
+.qa{display:grid;grid-template-columns:36px minmax(0,1fr);gap:2px 8px}
 .qa-n{grid-row:span 2;font-family:var(--latin);font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--ink-3);line-height:2.1}
-.qa h4{font-size:14px;line-height:1.7}
-.qa p{font-size:13px;line-height:1.85;color:var(--ink-2)}
+.qa h4{font-size:14px;font-weight:500;line-height:1.7}
+.guide-faq .qa p{margin-top:0}
 .qa a{color:var(--ink);border-bottom:1px solid}
-.club-item{padding:18px 0;border-bottom:1px solid var(--line)}
-.club-item h4{font-size:14px}
-.club-item p{margin:4px 0 12px;font-size:13px;line-height:1.85;color:var(--ink-2)}
 
 /* ---- footer（MUNDIAL：灰色の面、小さな列） ---- */
 .site-footer{margin-top:var(--section);background:var(--mist)}
@@ -170,8 +177,10 @@ button{font:inherit;color:inherit}
   .global-nav{display:none}
   .menu-button{display:flex}
   .story-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .guide-cols{grid-template-columns:minmax(0,1fr);gap:0}
-  .guide-col+.guide-col{margin-top:40px;border-top:1px solid var(--ink)}
+  .panel{padding-top:24px;padding-bottom:28px}   /* 左右は変えない（端を新着記事の格子にそろえたまま） */
+  .venues{grid-template-columns:minmax(0,1fr)}
+  .venue+.venue{margin-top:8px}
+  .guide-faq{grid-template-columns:minmax(0,1fr);gap:20px}
   .footer-grid{grid-template-columns:1fr 1fr}
   .footer-about{grid-column:1 / -1}
   .article-layout{grid-template-columns:minmax(0,660px);justify-content:center;gap:56px}
@@ -180,6 +189,12 @@ button{font:inherit;color:inherit}
 
 /* ---- phone ---- */
 @media (max-width:760px){
+  .guide-top{grid-template-columns:minmax(0,1fr)}
+  .panel-lead{padding-right:0;border-right:0}
+  .panel-stack{border-top:1px solid var(--ink)}
+  .panel-stack>.panel{padding-left:0}
+  .qa-list{grid-template-columns:minmax(0,1fr)}
+  .panel-title{font-size:20px}
   :root{--gutter:20px;--section:64px}
   .header-top{height:64px}
   .brand{font-size:26px}

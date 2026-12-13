@@ -235,6 +235,17 @@ class ArticlePageTest(unittest.TestCase):
         for removed in ("intro-strip", "build:updated", "週末は、横浜でサッカーを。</p>", "独立ファンメディア ·"):
             self.assertNotIn(removed, between)
 
+    def test_the_guide_is_ruled_panels_aligned_with_the_posts(self):
+        # 「はじめての方へ」は罫で区切った面（MUNDIAL。利用者の指定 2026-12-14）。端は新着記事の格子と同じ --grid。
+        top = (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8")
+        guide = top.split('id="guide"')[1].split("</main>")[0]
+        for part in ('class="guide-frame"', 'class="guide-top"', 'class="panel panel-lead"', 'class="panel-stack"',
+                     'class="panel guide-faq"'):
+            self.assertIn(part, guide)
+        css = (Path(__file__).resolve().parents[2] / "site.css").read_text(encoding="utf-8")
+        self.assertIn(".guide-frame{max-width:var(--grid)", css)
+        self.assertIn("max-width:var(--grid);margin-inline:auto}", css.split(".story-grid{")[1].split("}")[0] + "}")
+
     def test_css_and_js_urls_change_when_the_files_change(self):
         # nginx は .css/.js を7日間キャッシュさせる。URL に中身のハッシュが無いと、新しい HTML と古い CSS が
         # 組み合わさって部品が素の文字で出る（2026-12-14 に回る看板が「HAMAHAMA…」と並んだ）。
