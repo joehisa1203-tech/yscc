@@ -266,40 +266,31 @@ def journal_block(posts: list[dict]) -> str:
 
 # --- article page -------------------------------------------------------------
 
-def article_body(post: dict) -> tuple[str, str, str]:
-    """(本文HTML, PC用目次, スマホ用目次)。旧形式（段落だけ）は目次なし。"""
+def article_body(post: dict) -> str:
+    """本文HTML。装飾を足さず、導入・わかること・見出し・段落・チェックリストを順に置くだけ
+    （MUNDIAL・Cult Kits の記事ページ。docs/design.md「記事」）。旧形式（段落だけ）は段落だけ。"""
     sections = post.get("sections") or []
     if not sections:
-        body = "".join("<p>" + escape(p) + "</p>" for p in post.get("body", []))
-        return body, "", ""
+        return "".join("<p>" + escape(p) + "</p>" for p in post.get("body", []))
     out = []
     lead = str(post.get("lead", "")).strip()
     if lead:
-        out.append('<div class="intro">' + "".join("<p>" + escape(p) + "</p>" for p in lead.split("\n") if p.strip()) + "</div>")
+        out.extend("<p>" + escape(p) + "</p>" for p in lead.split("\n") if p.strip())
     points = [p for p in post.get("points", []) if str(p).strip()]
     if points:
-        out.append('<aside class="points" aria-label="この記事でわかること"><span class="label">この記事でわかること</span><ol>'
-                   + "".join("<li>" + escape(p) + "</li>" for p in points) + "</ol></aside>")
-    toc = []
+        out.append('<aside class="points" aria-label="この記事でわかること"><p>この記事でわかること</p><ul>'
+                   + "".join("<li>" + escape(p) + "</li>" for p in points) + "</ul></aside>")
     number = 0
     for section in sections:
         heading = str(section.get("heading", "")).strip()
         if heading:
             number += 1
-            anchor = f"s{number}"
-            toc.append((anchor, number, heading))
-            out.append(f'<h2 id="{anchor}"><span class="n" aria-hidden="true">{number:02d}</span><span>{escape(heading)}</span></h2>')
+            out.append(f'<h2 id="s{number}">{escape(heading)}</h2>')
         out.extend("<p>" + escape(p) + "</p>" for p in section.get("body", []) if str(p).strip())
         items = [i for i in section.get("items", []) if str(i).strip()]
         if items:
             out.append('<ul class="checklist">' + "".join("<li>" + escape(i) + "</li>" for i in items) + "</ul>")
-    if not toc:
-        return "".join(out), "", ""
-    links = "".join(f'<li><a href="#{a}"><span class="n">{n:02d}</span><span>{escape(h)}</span></a></li>' for a, n, h in toc)
-    side = f'<nav class="toc" aria-label="目次"><span class="label">目次</span><ol>{links}</ol></nav>'
-    mobile_links = "".join(f'<li><a href="#{a}">{n:02d}　{escape(h)}</a></li>' for a, n, h in toc)
-    mobile = f'<details class="toc-mobile"><summary>目次</summary><ol>{mobile_links}</ol></details>'
-    return "".join(out), side, mobile
+    return "".join(out)
 
 
 def sources_box(post: dict) -> str:
@@ -315,21 +306,13 @@ def sources_box(post: dict) -> str:
     # 旧形式の記事は本文の最後の段落にすでに CLOSING が入っている。
     closing = f"<p>{escape(CLOSING)}</p>" if post.get("sections") else ""
     return (f'<aside class="sources"><h2>公式情報で確認する</h2><ul>{"".join(links)}</ul>'
-            f'{closing}<p>※ {escape(DISCLAIMER)}</p></aside>')
+            f'{closing}<p class="note">※ {escape(DISCLAIMER)}</p></aside>')
 
 
-def neighbours(post: dict, posts: list[dict]) -> tuple[dict | None, dict | None, list[dict]]:
+def read_more(post: dict, posts: list[dict], count: int = 8) -> list[dict]:
+    """右の「あわせて読む」。この記事を除いた新しい順（MUNDIAL の READ MORE）。"""
     ordered = sorted(posts, key=lambda x: (x["date"], x["id"]), reverse=True)
-    ids = [p["id"] for p in ordered]
-    if post["id"] not in ids:
-        return None, None, []
-    i = ids.index(post["id"])
-    newer = ordered[i - 1] if i > 0 else None
-    older = ordered[i + 1] if i + 1 < len(ordered) else None
-    others = [p for p in ordered if p["id"] != post["id"]]
-    related = [p for p in others if p.get("category") == post.get("category")][:3]
-    related += [p for p in others if p not in related][: 3 - len(related)]
-    return older, newer, related
+    return [p for p in ordered if p["id"] != post["id"]][:count]
 
 
 def page(post: dict, posts: list[dict] | None = None) -> str:
@@ -345,46 +328,29 @@ def page(post: dict, posts: list[dict] | None = None) -> str:
         hero_html = (f'<figure class="article-hero"><img src="../{escape(hero_src)}" alt="{escape(hero.get("alt", ""))}" '
                      f'width="1600" height="900" loading="eager" decoding="async">{caption}</figure>')
         extra += f'<meta property="og:image" content="{escape(BASE + hero_src)}">'
-    body, toc, toc_mobile = article_body(post)
-    audience = ""
-    if post.get("audience"):
-        audience = f'<p class="article-audience"><b>こんな方へ</b><span>{escape(post["audience"])}</span></p>'
-    nav_html = related_html = ""
+    audience = f'<p class="article-audience">こんな方へ — {escape(post["audience"])}</p>' if post.get("audience") else ""
+    side = ""
     if posts:
-        older, newer, related = neighbours(post, posts)
-        prev_link = (f'<a class="prev" href="../{escape(article_url(older))}"><small>← 前の記事</small>'
-                     f'<span>{escape(display_title(older))}</span></a>' if older else "")
-        next_link = (f'<a class="next" href="../{escape(article_url(newer))}"><small>次の記事 →</small>'
-                     f'<span>{escape(display_title(newer))}</span></a>' if newer else "")
-        if prev_link or next_link:
-            nav_html = f'<nav class="article-nav" aria-label="前後の記事">{prev_link}{next_link}</nav>'
-        if related:
-            nos = numbers(posts)
-            cards = "".join(f'<li>{story_card(p, "../", nos.get(p["id"]))}</li>' for p in related)
-            related_html = ('<section class="related" aria-labelledby="related-title">'
-                            '<div class="bar section-bar"><h2 id="related-title">あわせて読みたい</h2>'
-                            f'<a class="btn-line" href="./">すべての記事{ARROW}</a></div>'
-                            f'<div class="bar"><ul class="story-grid">{cards}</ul></div></section>')
+        items = "".join(f'<li><a href="../{escape(article_url(p))}">{escape(display_title(p))}</a></li>'
+                        for p in read_more(post, posts))
+        if items:
+            side = (f'<aside class="read-more" aria-labelledby="read-more-title"><h2 id="read-more-title">あわせて読む</h2>'
+                    f'<ul>{items}</ul><a class="link" href="./">すべての記事</a></aside>')
     ld = json.dumps({"@context": "https://schema.org", "@type": "BlogPosting", "headline": title,
                      "datePublished": post["date"], "description": summary, "mainEntityOfPage": url,
                      "inLanguage": "ja", "publisher": {"@type": "Organization", "name": SITE_NAME}},
                     ensure_ascii=False).replace("</", "<\\/")
-    layout_class = "article-layout" + ("" if toc else " no-toc")
     no = numbers(posts).get(post["id"]) if posts else None
     return f'''<!doctype html>
 <html lang="ja"><head>{head(title + " | " + SITE_NAME, summary, url, "../", extra)}
 <script type="application/ld+json">{ld}</script>
 </head><body>{header("../", "blog")}
-<main id="main"><article>
-<header class="article-head article-wrap">
-<ol class="breadcrumb"><li><a href="../">トップ</a></li><li><a href="./">すべての記事</a></li><li>{escape(post.get("category", ""))}</li></ol>
-{hero_html}
+<main id="main" class="article-wrap">{hero_html}
+<div class="article-layout{"" if side else " solo"}"><article>
 <h1>{escape(title)}</h1>
-<p class="meta article-meta">{meta(post, no)}<span>読了目安 約{reading_minutes(post)}分</span></p>
-<p class="article-lead">{escape(summary)}</p>{audience}
-</header>
-<div class="article-wrap"><div class="{layout_class}"><div class="prose">{toc_mobile}{body}{sources_box(post)}{nav_html}</div>{toc}</div></div>
-</article>{related_html}</main>
+<p class="meta article-meta">{meta(post, no)}<span>読了 約{reading_minutes(post)}分</span></p>
+<div class="prose"><p class="article-lead">{escape(summary)}</p>{audience}{article_body(post)}{sources_box(post)}</div>
+</article>{side}</div></main>
 {footer("../")}
 <script defer src="../app.js"></script>
 </body></html>

@@ -198,6 +198,18 @@ class ArticlePageTest(unittest.TestCase):
         self.assertIn('<span class="visually-hidden">HAMA</span><span class="logo" aria-hidden="true">HAMA</span>', html)
         self.assertNotIn("BLUE COURT", html)                   # 旧名を残さない（利用者が作り直しを依頼）
 
+    def test_the_article_page_stays_simple(self):
+        # 記事ページは「写真 → タイトル → メタ → 本文」と右の記事名の一覧だけ（利用者が MUNDIAL・Cult Kits の
+        # 記事ページを指定。docs/design.md「記事」）。目次・前後の記事・関連記事の格子を戻さない。
+        daily_blog = publisher.load_daily_blog()
+        post = self.post()
+        older = dict(post, id="2026-11-22-daily-football", date="2026-11-22", title="前の記事")
+        html = daily_blog.page(post, [post, older])
+        self.assertIn('class="read-more"', html)
+        self.assertIn("前の記事", html)
+        for removed in ('class="toc', 'class="article-nav"', 'class="related"', 'class="breadcrumb"'):
+            self.assertNotIn(removed, html)
+
     def test_listings_do_not_fill_missing_photos_with_a_placeholder(self):
         # 写真の無い記事を代わりの画像や関係の無い写真で埋めない。表紙は記事の見出しを組んだ文字の表紙
         # （docs/design.md「部品」の記事の枠）。
