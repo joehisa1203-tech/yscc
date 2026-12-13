@@ -236,6 +236,18 @@ class ArticlePageTest(unittest.TestCase):
         for removed in ("intro-strip", "build:updated", "週末は、横浜でサッカーを。</p>", "独立ファンメディア ·"):
             self.assertNotIn(removed, between)
 
+    def test_css_and_js_urls_change_when_the_files_change(self):
+        # nginx は .css/.js を7日間キャッシュさせる。URL に中身のハッシュが無いと、新しい HTML と古い CSS が
+        # 組み合わさって部品が素の文字で出る（2026-12-14 に回る看板が「HAMAHAMA…」と並んだ）。
+        daily_blog = publisher.load_daily_blog()
+        post = self.post()
+        for html in (daily_blog.page(post, [post]), daily_blog.blog_index([post])):
+            self.assertRegex(html, r'href="\.\./site\.css\?v=[0-9a-f]{10}"')
+            self.assertRegex(html, r'src="\.\./app\.js\?v=[0-9a-f]{10}"')
+        top = (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8")
+        self.assertIn(daily_blog.asset("./", "site.css"), top)
+        self.assertIn(daily_blog.asset("./", "app.js"), top)
+
     def test_the_menu_hides_categories_without_posts(self):
         # 記事の無いカテゴリーはヘッダーにもフッターにも出さない（開くと空の一覧になる。利用者の指定 2026-12-14）。
         daily_blog = publisher.load_daily_blog()

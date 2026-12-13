@@ -10,6 +10,7 @@ Standard library only.
 """
 from __future__ import annotations
 import html
+import hashlib
 import json
 import os
 import re
@@ -108,6 +109,15 @@ ARROW = ('<svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="f
          '<path d="M0 5h14.5M10.5 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>')
 
 
+def asset(root: str, name: str) -> str:
+    """site.css・app.js の URL。中身のハッシュを ?v= に付ける。
+
+    nginx は .css/.js を7日間キャッシュさせる。URL が同じままだと、HTML だけ新しく CSS が古い組み合わせになり、
+    新しい部品が素の文字で出る（2026-12-14 に回る看板の表紙が「HAMAHAMA…」と並んだ）。中身が変われば URL が変わる。"""
+    digest = hashlib.sha256((SITE / name).read_bytes()).hexdigest()[:10]
+    return f"{root}{name}?v={digest}"
+
+
 def ext_link(url: str, label: str, cls: str = "") -> str:
     klass = f' class="{cls}"' if cls else ""
     return (f'<a{klass} href="{escape(url)}" target="_blank" rel="noopener noreferrer">{escape(label)}{EXT_ICON}'
@@ -180,7 +190,7 @@ def head(title: str, description: str, canonical: str, root: str, extra: str = "
         f'<meta property="og:url" content="{escape(canonical)}">{extra}'
         f'<link rel="icon" href="{root}favicon.svg" type="image/svg+xml">'
         '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-        f'<link rel="stylesheet" href="{FONTS}"><link rel="stylesheet" href="{root}site.css">'
+        f'<link rel="stylesheet" href="{FONTS}"><link rel="stylesheet" href="{asset(root, "site.css")}">'
     )
 
 
@@ -362,7 +372,7 @@ def page(post: dict, posts: list[dict] | None = None) -> str:
 <div class="prose"><p class="article-lead">{escape(summary)}</p>{audience}{article_body(post)}{sources_box(post)}</div>
 </article>{side}</div></main>
 {footer("../", posts)}
-<script defer src="../app.js"></script>
+<script defer src="{asset("../", "app.js")}"></script>
 </body></html>
 '''
 
@@ -385,7 +395,7 @@ def blog_index(posts: list[dict]) -> str:
 </div></section>
 </main>
 {footer("../", posts)}
-<script defer src="../app.js"></script>
+<script defer src="{asset("../", "app.js")}"></script>
 </body></html>
 '''
 
@@ -403,6 +413,9 @@ def fill(html_text: str, name: str, content: str) -> str:
 def build_index(posts: list[dict]) -> None:
     path = SITE / "index.html"
     text = path.read_text(encoding="utf-8")
+    # index.html の <head> は手書きなので、CSS・JS の版はここで書き換える（asset() と同じ理由）
+    text = re.sub(r'href="\./site\.css(\?v=\w+)?"', lambda m: f'href="{asset("./", "site.css")}"', text)
+    text = re.sub(r'src="\./app\.js(\?v=\w+)?"', lambda m: f'src="{asset("./", "app.js")}"', text)
     text = fill(text, "header", header("./", posts=posts))
     text = fill(text, "footer", footer("./", posts))
     text = fill(text, "journal", journal_block(posts))

@@ -11,6 +11,8 @@
   トップの一言を外す・管理画面の公開中の記事の一覧。同じ手順（早送り → build → 作り直し → 書き出し → push）。
   退避: `ycss-admin-data-20261214-0547-before-sign.tar.gz`・`var-www-yscc-20261214-0547-before-sign.tar.gz`
   （どちらも展開して一致を確認）。写真の確認の前の下書きは `ycss-admin-data-*-before-photo-check.tar.gz`。
+  反映後、利用者の画面で表紙が「HAMAHAMA…」の素の文字になった。原因は CSS の7日キャッシュ（新しい HTML ＋
+  古い `site.css`）。CSS・JS の URL に中身のハッシュを付けて直した（`CLAUDE.md` の地雷）。
 
 利用者の依頼:「コーポレート向けに洗練されたデザイン」「AIで生成した風（AI SLOP）をやめる」
 「既存の情報に追加しない・重複させない」「ブログ記事を読み物として成立する構成に」「管理画面を初心者でも

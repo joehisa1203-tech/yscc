@@ -35,6 +35,8 @@ LLM_ARTICLE = {
                   "items": ["持ち物A", "持ち物B"] if n == 1 else []} for n in range(1, 5)],
     "audience": "はじめてスタジアムへ行く、横浜・神奈川に住む社会人",
 }
+REPO = Path(__file__).resolve().parents[2]
+
 # build() はトップページの目印の間にヘッダー・記事欄・フッターを差し込む。
 INDEX_HTML = ("<html><!-- build:header --><!-- /build:header --><main>top"
               "<!-- build:journal --><!-- /build:journal --></main>"
@@ -48,6 +50,8 @@ def sandbox(posts: list[dict] | None = None, article: dict | None = LLM_ARTICLE)
         (root / "data").mkdir(parents=True)
         (root / "blog").mkdir()
         (root / "index.html").write_text(INDEX_HTML, encoding="utf-8")
+        for name in ("site.css", "app.js"):   # ページは CSS・JS の中身のハッシュを URL に付ける（asset()）
+            (root / name).write_bytes((REPO / name).read_bytes())
         (root / "data" / "posts.json").write_text(
             json.dumps({"posts": posts or []}, ensure_ascii=False), encoding="utf-8")
         patches = [
@@ -408,6 +412,12 @@ class LoginTest(AdminWebCase):
 
 
 class PublishedListTest(AdminWebCase):
+    def test_admin_css_urls_carry_a_version(self):
+        # 管理画面も /site.css と admin.css を読む。版が無いと、CSS を変えても7日間古いまま崩れる。
+        page = self.client.get("/admin/login").get_data(as_text=True)
+        self.assertRegex(page, r'href="/site\.css\?v=[0-9a-f]{10}"')
+        self.assertRegex(page, r'href="/admin/static/admin\.css\?v=[0-9a-f]{10}"')
+
     def test_the_published_list_reads_like_the_site(self):
         # 公開中の記事は日付・タイトル・「非公開にする」の行（.adm-post）。タイトルは公開サイトと同じで、旧記事の
         # 日付の前置きを外す（利用者の指定 2026-12-14「見づらい」）。下書きの行（.adm-row）を流用すると列がずれる。

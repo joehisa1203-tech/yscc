@@ -6,9 +6,11 @@ to it. Every route lives under /admin/ so nginx needs a single location.
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import secrets
 from datetime import timedelta
+from pathlib import Path
 from functools import wraps
 
 from flask import (Flask, Response, abort, flash, g, redirect, render_template, request,
@@ -41,6 +43,19 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
         MAX_CONTENT_LENGTH=256 * 1024,
     )
     limiter = throttle or auth.Throttle()
+
+    @app.template_global()
+    def asset(path: str) -> str:
+        """CSS・JS の URL に中身のハッシュを付ける。nginx が .css/.js を7日間キャッシュさせるので、
+        付けないと画面だけ新しく CSS が古いまま崩れる（scripts/daily_blog.py の asset() と同じ理由）。"""
+        if path.startswith("/"):
+            file, url = config.SITE_ROOT / path.lstrip("/"), path
+        else:
+            file, url = Path(app.static_folder) / path, url_for("static", filename=path)
+        try:
+            return f"{url}?v={hashlib.sha256(file.read_bytes()).hexdigest()[:10]}"
+        except OSError:
+            return url
 
     # --- security plumbing --------------------------------------------------
 
