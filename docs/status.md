@@ -1,6 +1,12 @@
 # 現在地（2026-12-14 更新）
 
-## デザインの作り直し（2026-12-13・**本番未反映。ブランチ `feature/redesign`**）
+## デザインの作り直し（2026-12-13〜14・**2026-12-14 本番反映済み**）
+
+- 反映（2026-12-14、利用者の承認後）: `feature/redesign` を `main` に早送りで取り込み、`.env` の
+  `LLM_MAX_TOKENS` を 6000 に、`docker compose build` → scheduler・admin を作り直し、`/var/www/yscc` に書き出して push。
+  退避: `/home/ubuntu/backups/var-www-yscc-20261214-0144-before-hama.tar.gz`（展開して一致を確認）、
+  `nginx-yscc-20261214-0144-before-hama.conf`、`ycss-env-20261214-before-hama`、ブランチ `backup/main-before-hama-20261214-0144`。
+  公開サイト・記事・管理画面のログインが 200、`/.env`・`/admin-data/` が 404 であることを確認した。
 
 利用者の依頼:「コーポレート向けに洗練されたデザイン」「AIで生成した風（AI SLOP）をやめる」
 「既存の情報に追加しない・重複させない」「ブログ記事を読み物として成立する構成に」「管理画面を初心者でも
