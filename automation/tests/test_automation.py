@@ -245,8 +245,9 @@ class ArticlePageTest(unittest.TestCase):
                      'class="panel guide-faq"'):
             self.assertIn(part, guide)
         self.assertNotIn("panel-label", guide)    # 面の見出しの上に英語のラベルを付けない（利用者の指定）
-        for art in ("stadium-hodogaya.svg", "stadium-mitsuzawa.svg"):   # 各会場の上にスタジアムの線画
-            self.assertIn(f'<figure class="venue-art"><img src="./assets/images/{art}"', guide)
+        arts = {"stadium-hodogaya.svg": "venue-art", "stadium-mitsuzawa.svg": "venue-art", "stadium-ysbase.svg": "panel-art"}
+        for art, cls in arts.items():   # 会場ごとのスタジアムと YS-BASE の線画（scripts/draw_stadiums.py）
+            self.assertIn(f'<figure class="{cls}"><img src="./assets/images/{art}"', guide)
             self.assertTrue((Path(__file__).resolve().parents[2] / "assets" / "images" / art).exists())
         css = (Path(__file__).resolve().parents[2] / "site.css").read_text(encoding="utf-8")
         self.assertIn(".guide-frame{max-width:var(--grid)", css)
