@@ -116,7 +116,10 @@ def solid(scene, items, faces, deco=None, fills=None, sw=2.6):
     for _, i, f, n in sorted(vis, key=lambda t: -t[0]):
         poly(scene, items, f, (fills or {}).get(i, scene.shade(n)), sw)
         for d in (deco or {}).get(i, []):
-            line(scene, items, d[0], d[1]) if d[0] != "poly" else poly(scene, items, d[1], d[2], d[3])
+            if d[0] == "poly":
+                poly(scene, items, d[1], d[2], d[3])
+            else:
+                line(scene, items, d[0], d[1], d[2] if len(d) > 2 else None)
 
 
 def box(scene, items, x0, x1, y0, y1, z0, z1, deco=None, fills=None, sw=2.6):
@@ -168,14 +171,6 @@ def rake(scene, items, fr, L, D, zf, zb, rows=10, aisles=6, base=0.0, u0=None):
         deco.append(([P(u, 0, zf), P(u, D, zb)], 1.6))
     solid(scene, items, faces, {0: deco})
 
-
-def ground(scene, x0, x1, y0, y1, thick=5):
-    """敷地の台。上は白、側面は墨（浮いた模型のように見せる）。"""
-    box(scene, scene.ground, x0, x1, y0, y1, -thick, 0, fills={1: INK, 2: INK, 3: INK, 4: INK}, sw=2.6)
-
-
-# 描き込みは「その場所だと分かる特徴」だけにする（利用者の指定 2026-12-14「特徴だけ掴んで簡略化」）。
-# 座席の列・通路・出入口・手すり・ベンチ・看板・木・ネットの網目などを足すと、幅 300px では線が潰れてごちゃつく。
 
 def pitch(scene, band=None):
     """ピッチ: 芝の縞、外周・センターライン・センターサークル・ペナルティエリア、ゴールの枠。"""
@@ -231,7 +226,6 @@ def hodogaya():
     """特徴: メインスタンドが1つだけ（1階の建屋の上に座席）で、左が低く右へ反り上がる波形の屋根。
     ほかの3方は何もない芝生。照明塔は描かない（利用者の指定 2026-12-14）。"""
     s = Scene(azimuth=24, elevation=34)
-    ground(s, -64, 64, -42, 58)
     pitch(s)
     it = s.obj((0, 46, 0))
     box(s, it, -32, 32, 40, 47, 0, 4, deco={1: windows(Frame("N", 40), -30, 30, 0, 0.8, 2.8, 8, gap=0.45)}, fills={1: WHITE})
@@ -248,13 +242,19 @@ def hodogaya():
 
 # ---------------------------------------------------------------- 三ツ沢
 def mitsuzawa():
-    """特徴: ピッチを四方のスタンドが囲む。メインスタンドの中央に高い白い建屋。四隅に照明塔。ピッチの外周。"""
+    """特徴: ピッチを四方のスタンドが囲む。メインスタンドの後ろ寄りに、座席から生えた記者席（横長のガラス窓）と
+    その上の屋根。四隅に照明塔。ピッチの外周。記者席は地面からの箱にしない（客席の中で浮く。利用者の指摘 2026-12-14）。"""
     s = Scene(azimuth=24, elevation=38)
-    ground(s, -82, 82, -60, 74)
     pitch(s, band=(58, 41))
     it = s.obj((0, 52, 0))
     rake(s, it, Frame("N", 41), 104, 16, 1.2, 12, rows=5, aisles=5)
-    box(s, it, -18, 18, 57, 66, 0, 22, deco={1: windows(Frame("N", 57), -16, 16, 0, 17, 20, 4, gap=0.3)}, fills={1: WHITE})
+    z0 = 1.2 + (12 - 1.2) * (50 - 41) / 16   # 記者席の前の縁が載る座席の高さ
+    glass = [("poly", [(-20, 50, z0 + 2.2), (20, 50, z0 + 2.2), (20, 50, z0 + 5.4), (-20, 50, z0 + 5.4)], INK, 1.0)]
+    glass += [([(x, 50, z0 + 2.2), (x, 50, z0 + 5.4)], 0.8, WHITE) for x in range(-16, 17, 4)]   # 窓の桟
+    box(s, it, -22, 22, 50, 58, z0, z0 + 7, deco={1: glass}, fills={1: WHITE})
+    box(s, it, -30, 30, 46, 59, z0 + 7.6, z0 + 8.4, sw=2.2)                      # 屋根（前へ張り出す）
+    for x in (-28, 28):                                                          # 屋根を支える柱
+        box(s, it, x - 0.5, x + 0.5, 57, 58, 12, z0 + 7.6, sw=1.4)
     it = s.obj((0, -50, 0))
     rake(s, it, Frame("S", 41), 104, 12, 1.2, 8.5, rows=4, aisles=5)
     for side in ("E", "W"):
@@ -270,7 +270,6 @@ def ysbase():
     """特徴: スタンドの無い天然芝のピッチ1面を、高い球止めネットがぐるりと囲む（利用者が渡した写真 2026-12-14）。"""
     s = Scene(azimuth=24, elevation=36)
     X, Y, H = 62, 43, 12
-    ground(s, -68, 68, -49, 49)
     pitch(s)
     corners = [(-X, -Y), (X, -Y), (X, Y), (-X, Y), (-X, -Y)]
     for (x0, y0), (x1, y1) in zip(corners, corners[1:]):

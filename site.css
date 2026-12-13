@@ -114,6 +114,7 @@ button{font:inherit;color:inherit}
 .venue{padding-top:20px}
 .venue-art,.panel-art{margin-bottom:14px}
 .venue-art img,.panel-art img{width:100%;max-width:220px;height:auto}   /* scripts/draw_stadiums.py の線画。小さく添える（利用者の指定） */
+.panel-art img{margin-inline:auto}   /* YS-BASE の線画は面の中央に置く（利用者の指定） */
 .venue h4{font-size:14px;font-weight:500}
 .venue dl{display:grid;grid-template-columns:64px 1fr;gap:2px 12px;margin-top:8px;font-size:13px;line-height:1.8}
 .venue dt{color:var(--ink-3)}
