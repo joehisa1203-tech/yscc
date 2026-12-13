@@ -43,7 +43,7 @@ def today_jst() -> str:
 # https://.../.env でAPIキーとDrive設定が読めてしまう。拒否リストではなく
 # 許可リストにしているのは、新しいファイルが増えたときに漏れないようにするため。
 # admin-data/（下書き・管理者のパスワードハッシュ）はここに入れない。
-PUBLIC_FILES = ("index.html", "app.js", "styles.css", "football.css",
+PUBLIC_FILES = ("index.html", "app.js", "site.css",
                 "favicon.svg", "robots.txt", "sitemap.xml", ".nojekyll")
 PUBLIC_DIRS = ("blog", "data", "assets")
 
@@ -87,7 +87,8 @@ def commit_and_push(message: str) -> str:
     git("config", "user.name", config.GIT_AUTHOR_NAME)
     git("config", "user.email", config.GIT_AUTHOR_EMAIL)
     # ディレクトリ指定の add は削除も拾う（非公開にした記事のページが消える）。
-    git("add", "data", "blog", "sitemap.xml", "robots.txt", "assets")
+    # index.html は build() がブログ欄を差し込むので、記事の公開で変わる。
+    git("add", "data", "blog", "sitemap.xml", "robots.txt", "assets", "index.html")
     staged = subprocess.run(
         ["git", "-C", str(config.SITE_ROOT), "diff", "--cached", "--quiet"]
     )

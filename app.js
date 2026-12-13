@@ -15,7 +15,6 @@
   function todayJst() {
     return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   }
-  var WEEKDAY = { SUN: "日", MON: "月", TUE: "火", WED: "水", THU: "木", FRI: "金", SAT: "土" };
 
   /* menu */
   var toggle = el("menu-button"), mobile = el("mobile-nav");

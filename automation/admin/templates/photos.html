@@ -1,18 +1,16 @@
 {% extends "base.html" %}{% block title %}写真を選ぶ{% endblock %}
 {% block content %}
-<p><a class="admin-link" href="{{ url_for('draft', draft_id=d.id) }}">← 下書きへ戻る</a></p>
-<section class="admin-panel">
-<p class="eyebrow"><span></span> GOOGLE DRIVE</p><h1>{{ d.date }} の記事の写真を選ぶ</h1>
-<p class="admin-note">権利を確認した写真だけを選んでください。1600×900（16:9）の中央で切り出されます。HEICは読めないことがあります。</p>
-{% if images %}<ul class="admin-photos">
-{% for img in images %}<li>
+<nav class="adm-crumb" aria-label="現在地"><a href="{{ url_for('dashboard') }}">ホーム</a><a href="{{ url_for('draft', draft_id=d.id) }}">{{ d.date }} の下書き</a><span>写真を選ぶ</span></nav>
+<header class="adm-head"><div><p class="adm-eyebrow">Google Drive</p><h1>記事の写真を選ぶ</h1>
+<p class="adm-help">共有ドライブ「Y.S.C.C._BLOG」の写真です。<strong>権利を確認した写真だけ</strong>を選んでください。中央を16:9で切り抜きます。iPhoneのHEIC形式は読めないことがあります。</p></div></header>
+{% if images %}<ul class="adm-photos">
+{% for img in images %}<li class="adm-photo-item{% if d.photo and d.photo.fileId == img.id %} is-current{% endif %}">
 <img src="{{ url_for('thumb', file_id=img.id) }}" alt="{{ img.name }}" loading="lazy" width="480" height="270">
-<strong>{{ img.name }}</strong>
-<small>{% if img.id in used %}公開済み（{{ used[img.id].date }}）{% elif img.id in others %}別の下書きで使用中{% else %}未使用{% endif %}{% if d.photo and d.photo.fileId == img.id %} ／ この下書きの写真{% endif %}</small>
+<div class="adm-photo-body"><strong>{{ img.name }}</strong>
+<span>{% if d.photo and d.photo.fileId == img.id %}<span class="adm-state draft">この下書きの写真</span>{% elif img.id in used %}<span class="adm-state ok">公開済み（{{ used[img.id].date }}）</span>{% elif img.id in others %}<span class="adm-state">別の下書きで使用中</span>{% else %}<span class="adm-state">未使用</span>{% endif %}</span>
 <form method="post" action="{{ url_for('set_photo', draft_id=d.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
 <input type="hidden" name="file_id" value="{{ img.id }}"><input type="hidden" name="name" value="{{ img.name }}">
-<button class="btn btn-navy" type="submit">この写真にする</button></form>
+<button class="btn btn-secondary btn-sm adm-wide" type="submit">この写真にする</button></form></div>
 </li>{% endfor %}</ul>
-{% else %}<p class="admin-empty">フォルダに画像がありません。</p>{% endif %}
-</section>
+{% else %}<p class="adm-empty">フォルダに画像がありません。</p>{% endif %}
 {% endblock %}

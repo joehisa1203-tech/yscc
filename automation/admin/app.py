@@ -21,6 +21,9 @@ from automation.app import config, drafts, writer
 from . import auth
 
 PREFIX = "/admin"
+# 下書き画面に並べる章の入力欄の数。AIは4〜5章で書く。空の欄は保存時に捨てる。
+SECTION_SLOTS = 6
+POINT_SLOTS = 3
 
 
 def create_app(throttle: auth.Throttle | None = None) -> Flask:
@@ -48,9 +51,12 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
         response.headers["Cache-Control"] = "no-store"
-        # JS は使わない。プレビューは記事ページの <style> を含むので style だけ inline を許す。
+        # JS は同じオリジンのファイルだけ（admin.js の文字数カウントと保存前の離脱確認、
+        # プレビュー内の app.js）。インラインのスクリプトは許さない。
+        # 文字は公開サイトと同じ Google Fonts を読む（docs/design.md）。
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; "
+            "default-src 'self'; script-src 'self'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
             "img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
         )
         return response
@@ -137,11 +143,21 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
         items = drafts.load()
         for item in items:
             item["problems"] = drafts.problems(item)
+            item["fallback"] = drafts.is_short_fallback(item)
+            item["has_photo"] = bool(item.get("photo")) and drafts.photo_path(item["id"]).exists()
         posts = drafts.load_posts()
         today = drafts.publisher.today_jst()
-        has_today = any(p.get("date") == today for p in posts) or any(d["date"] == today for d in items)
+        today_post = next((p for p in posts if p.get("date") == today), None)
+        today_draft = next((d for d in items if d["date"] == today), None)
         return render_template("dashboard.html", drafts=items, posts=posts[:40], today=today,
-                               has_today=has_today, base=base_url())
+                               today_post=today_post, today_draft=today_draft,
+                               post_count=len(posts), base=base_url(), active="home")
+
+    @app.get(PREFIX + "/help")
+    @login_required
+    def help_page():
+        return render_template("help.html", active="help", base=base_url(),
+                               categories=writer.EDIT_CATEGORIES)
 
     @app.get(PREFIX)
     def root():
@@ -178,18 +194,35 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
     def draft(draft_id):
         item = load_draft(draft_id)
         has_photo = bool(item.get("photo")) and drafts.photo_path(draft_id).exists()
+        sections = [dict(s) for s in drafts.editable_sections(item)]
+        slots = max(SECTION_SLOTS, len(sections))
+        sections += [{"heading": "", "body": [], "items": []}] * (slots - len(sections))
+        points = list(item.get("points") or [])
+        points += [""] * (max(POINT_SLOTS, len(points)) - len(points))
         return render_template("draft.html", d=item, problems=drafts.problems(item),
                                categories=writer.EDIT_CATEGORIES, has_photo=has_photo,
-                               body_text="\n\n".join(item.get("body", [])))
+                               sections=sections, points=points, fallback=drafts.is_short_fallback(item),
+                               base=base_url(), active="drafts")
 
     @app.post(PREFIX + "/drafts/<draft_id>")
     @login_required
     def save_draft(draft_id):
         load_draft(draft_id)
         form = request.form
-        body = [p for p in form.get("body", "").replace("\r\n", "\n").split("\n\n")]
+
+        def lines(text: str) -> list[str]:
+            return [line.strip() for line in text.replace("\r\n", "\n").split("\n") if line.strip()]
+
+        def paragraphs(text: str) -> list[str]:
+            return [p.strip() for p in text.replace("\r\n", "\n").split("\n\n") if p.strip()]
+
+        points = [form.get(f"point{i}", "") for i in range(1, 21) if f"point{i}" in form]
+        sections = [{"heading": form.get(f"heading{i}", ""),
+                     "body": paragraphs(form.get(f"body{i}", "")),
+                     "items": lines(form.get(f"items{i}", ""))}
+                    for i in range(1, 41) if f"heading{i}" in form]
         found = drafts.update(draft_id, form.get("category", ""), form.get("headline", ""),
-                              form.get("summary", ""), body,
+                              form.get("summary", ""), form.get("lead", ""), points, sections,
                               alt=form.get("alt"), credit=form.get("credit"))
         if form.get("action") != "publish":
             flash("保存しました（まだ公開していません）" if not found
@@ -268,7 +301,8 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
             return redirect(url_for("draft", draft_id=draft_id))
         used = {e["fileId"]: e for e in drive_photos.load_ledger().get("photos", [])}
         others = drafts.photo_on_drafts([d for d in drafts.load() if d["id"] != draft_id])
-        return render_template("photos.html", d=item, images=images, used=used, others=others)
+        return render_template("photos.html", d=item, images=images, used=used, others=others,
+                               active="drafts")
 
     @app.post(PREFIX + "/drafts/<draft_id>/photos")
     @login_required
@@ -311,7 +345,7 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
     @app.get(PREFIX + "/posts/<post_id>/unpublish")
     @login_required
     def confirm_unpublish(post_id):
-        return render_template("unpublish.html", post=load_post(post_id), base=base_url())
+        return render_template("unpublish.html", post=load_post(post_id), base=base_url(), active="posts")
 
     @app.post(PREFIX + "/posts/<post_id>/unpublish")
     @login_required

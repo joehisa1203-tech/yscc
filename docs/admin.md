@@ -26,13 +26,30 @@ posts.json に入る → 記事ページ・sitemap を作り直す → /var/www/
 |---|---|
 | 下書きの作成・編集・公開・非公開化 | `automation/app/drafts.py` |
 | ページ再生成・書き出し・push | `automation/app/publisher.py`（`rebuild_and_ship`） |
-| 記事ページのHTMLとサイトマップ | `scripts/daily_blog.py`（`build`。`generate` は Actions の検証専用） |
-| 画面とログイン | `automation/admin/app.py`、`auth.py`、`templates/`、`static/admin.css` |
+| 記事ページ・ブログ一覧・トップのブログ欄・サイトマップ | `scripts/daily_blog.py`（`build`。`generate` は Actions の検証専用） |
+| 画面とログイン | `automation/admin/app.py`、`auth.py`、`templates/`、`static/admin.css`、`static/admin.js` |
+| 画面の見た目の規範 | `docs/design.md`「管理画面」（色・角丸は公開サイトの `/site.css` を読む） |
 | 管理者アカウントの操作 | `automation/admin/users.py`（VPS上のコマンド） |
 | テスト | `automation/tests/test_admin.py` |
 | 下書き・パスワードハッシュ・セッション鍵 | `admin-data/`（**git管理外・公開ディレクトリ外**） |
 
 **`data/posts.json` に入っているものが公開中の記事。** 下書きはここに入らない。
+
+## 画面の構成（2026-12-13 作り直し）
+
+「初心者でも使える」が要件。迷わないことを優先し、1画面の主ボタンは1つにしている。
+
+- **ホーム**: 「今日の作業」（今日の下書きの有無と、次に押すボタン）→ 件数 → 確認待ちの下書き →
+  公開中の記事 → メンテナンス（書き出し直し。普段は閉じてある）
+- **下書きの編集**: 上に「公開までの4ステップ」。左に入力欄（基本情報・本文・写真・AIで書き直す）、
+  右に追従する「公開前のチェック」（公開できない理由・必須項目・プレビュー・保存・公開）
+  - 本文は記事の構造そのままの入力欄: 導入文、この記事でわかること（3つ）、章（見出し・本文・
+    チェックリスト）×6。**空の章は保存時に捨てる**ので、章を増やすときは空いた欄に書くだけ
+  - 旧形式（段落だけ）の下書きは、見出しなしの1章として表示する。保存すると新形式になり `body` は消える
+    （両方を持つと、どちらが公開されるのか分からなくなる）
+  - 入力欄ごとに「どこに表示されるか」と目安の文字数を書き、`admin.js` がその場で文字数を数える。
+    `admin.js` は保存前に離れるときと公開・AI書き直しの前に確認を出す。**JSが無くても全操作できる**
+- **使い方**（`/admin/help`）: 1日の流れ、記事の組み立て、公開できない内容、写真のルール
 
 ## 設計の理由
 
@@ -71,7 +88,7 @@ posts.json に入る → 記事ページ・sitemap を作り直す → /var/www/
 | フォームに使い捨てトークン（CSRF） | `app.check_csrf` | 他サイトから公開・非公開ボタンを押させられる（`LoginTest` が落ちる） |
 | Cookie は `Secure` / `HttpOnly` / `SameSite=Strict` / `Path=/admin`、12時間で失効 | `create_app` | 盗まれやすくなる |
 | パスワードを変えると既存のログインが無効 | `generation` 番号 | 漏れたセッションが使われ続ける |
-| 枠埋め込み禁止・キャッシュ禁止・検索除外・JS不使用のCSP | `headers()`、`robots.txt` の `Disallow: /admin/` | クリックジャッキング、共有PCのキャッシュに画面が残る |
+| 枠埋め込み禁止・キャッシュ禁止・検索除外・CSP（スクリプトは同じオリジンのファイルだけ、インライン不可） | `headers()`、`robots.txt` の `Disallow: /admin/` | クリックジャッキング、共有PCのキャッシュに画面が残る、差し込まれたスクリプトが動く（`test_scripts_are_limited_to_this_site` が落ちる） |
 
 - **gunicorn は1プロセス（`-w 1`）で動かす。** 失敗回数をメモリで数えているため、
   プロセスを増やすと回数制限がプロセスごとに分かれて効かなくなる。

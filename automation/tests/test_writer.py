@@ -15,18 +15,37 @@ from unittest import mock
 from automation.app import config, publisher, writer
 
 
+PARAGRAPH = ("初めてのスタジアムでは、席を探す時間や飲み物を買う時間が思ったよりかかります。開場時刻は試合ごとに"
+             "違うので、公式の案内を見てから家を出る時間を決めましょう。席に着いたら、ピッチ全体を一度見渡して"
+             "みてください。ゴールの位置やベンチの場所が分かると、試合が始まってから目で追いやすくなります。"
+             "ウォームアップの時間は選手を近くで見られる機会で、パスの速さやボールを蹴る音など、映像では"
+             "分かりにくい部分を感じられます。")
+
+
 def good_article(**overrides) -> dict:
     article = {
         "category": "観戦ガイド",
         "title": "スタジアムに着いてから試合開始までの過ごし方",
         "summary": "開場からキックオフまでの時間も観戦の一部です。初めてでも落ち着いて楽しむための順番を整えました。",
-        "body": [
-            "初めてのスタジアムでは、席を探す時間や飲み物を買う時間が思ったよりかかります。開場時刻は試合ごとに違うので、公式の案内を見てから家を出る時間を決めましょう。",
-            "席に着いたら、ピッチ全体を一度見渡してみてください。ゴールの位置、ベンチの場所、選手が出てくる入口が分かると、試合が始まってから目で追いやすくなります。",
-            "ウォームアップの時間は選手を近くで見られる機会です。パスの速さやシュートの音は、映像では分かりにくい部分なので、早めに着いた人の特権と言えます。",
+        "lead": "はじめてY.S.C.C.横浜の試合を観に行く方に向けて、スタジアムに着いてからキックオフまでの過ごし方を"
+                "まとめました。席の探し方、ピッチの見方、ウォームアップの楽しみ方を順番に紹介します。"
+                "開場時刻や持ち込みのルールは試合ごとに違うため、出発前に公式サイトの最新情報を確認してください。",
+        "points": ["到着してから席に着くまでの流れ", "ピッチ全体を見渡すときのポイント", "ウォームアップを見る楽しみ"],
+        "sections": [
+            {"heading": "まずは席を探す時間を見込む", "body": [PARAGRAPH, PARAGRAPH, PARAGRAPH], "items": []},
+            {"heading": "ピッチ全体を一度見渡してみる", "body": [PARAGRAPH, PARAGRAPH], "items": []},
+            {"heading": "ウォームアップは近くで見られる時間", "body": [PARAGRAPH, PARAGRAPH], "items": []},
+            {"heading": "出発前に確かめておきたいこと", "body": [PARAGRAPH, PARAGRAPH],
+             "items": ["試合の会場名", "キックオフの時刻", "チケットの表示方法"]},
         ],
     }
     article.update(overrides)
+    return article
+
+
+def with_text(article: dict, text: str) -> dict:
+    """最初の章の最初の段落の頭に text を足した記事。"""
+    article["sections"][0]["body"][0] = text + article["sections"][0]["body"][0]
     return article
 
 
@@ -50,9 +69,12 @@ class FakeClient:
 
         def create(self, **kwargs):
             self.outer.calls.append(kwargs)
-            if isinstance(self.outer.payload, Exception):
-                raise self.outer.payload
-            return FakeResponse(self.outer.payload, self.outer.finish_reason)
+            payload = self.outer.payload
+            if isinstance(payload, list):           # 呼ばれるたびに次の答えを返す
+                payload = payload[min(len(self.outer.calls), len(payload)) - 1]
+            if isinstance(payload, Exception):
+                raise payload
+            return FakeResponse(payload, self.outer.finish_reason)
 
     @property
     def chat(self):
@@ -64,29 +86,24 @@ class GuardrailTest(unittest.TestCase):
         self.assertEqual(writer.check(good_article(), []), [])
 
     def test_rejects_an_invented_scoreline(self):
-        article = good_article()
-        article["body"][0] = "前節は2-1で勝利しました。" + article["body"][0]
+        article = with_text(good_article(), "前節は2-1で勝利しました。")
         self.assertTrue(any("スコア" in p for p in writer.check(article, [])))
 
     def test_rejects_an_invented_attendance(self):
-        article = good_article()
-        article["body"][1] = "この日は3200人が集まりました。" + article["body"][1]
+        article = with_text(good_article(), "この日は3200人が集まりました。")
         self.assertTrue(writer.check(article, []))
 
     def test_rejects_an_invented_price(self):
-        article = good_article()
-        article["body"][1] = "当日券は2000円です。" + article["body"][1]
+        article = with_text(good_article(), "当日券は2000円です。")
         self.assertTrue(any("料金" in p for p in writer.check(article, [])))
 
     def test_rejects_a_fabricated_quote(self):
-        article = good_article()
-        article["body"][2] = "監督は『次も勝ちます』と語った。" + article["body"][2]
+        article = with_text(good_article(), "監督は『次も勝ちます』と語った。")
         self.assertTrue(writer.check(article, []))
 
     def test_rejects_futsal_content(self):
         # .github/workflows/publish.yml fails the build on these words.
-        article = good_article()
-        article["body"][0] = "フットサルの試合も見に行きましょう。" + article["body"][0]
+        article = with_text(good_article(), "フットサルの試合も見に行きましょう。")
         self.assertTrue(any("フットサル" in p for p in writer.check(article, [])))
 
     def test_rejects_an_off_list_category(self):
@@ -96,10 +113,37 @@ class GuardrailTest(unittest.TestCase):
         article = good_article()
         self.assertTrue(writer.check(article, ["2026年11月22日のYSCC観戦ノート｜" + article["title"]]))
 
-    def test_rejects_too_few_paragraphs(self):
+    def test_rejects_too_few_sections(self):
         article = good_article()
-        article["body"] = article["body"][:1]
+        article["sections"] = article["sections"][:2]
         self.assertTrue(writer.check(article, []))
+
+    def test_rejects_a_thin_article(self):
+        # 短く中身のない記事を出さない（2026-12-13 利用者の指摘）。各段落を短くすると本文の合計が足りない。
+        article = good_article()
+        for section in article["sections"]:
+            section["body"] = [PARAGRAPH[:90], PARAGRAPH[:90]]
+        self.assertTrue(any("短すぎる" in p for p in writer.check(article, [])))
+
+    def test_rejects_a_wrong_club_name(self):
+        # 正しくは「Y.S.C.C.横浜」。YSC・Y.S.C.・YSCC横浜 は人が書いても公開しない。
+        for wrong in ("YSCの試合", "Y.S.C.横浜", "YSCC横浜の試合"):
+            article = with_text(good_article(), wrong + "を観に行こう。")
+            self.assertTrue(any("クラブ名" in p for p in writer.check(article, [])), wrong)
+        self.assertEqual(writer.banned_problems(["Y.S.C.C.横浜とY.S.C.C.、YSCCの記事"]), [])
+
+    def test_eleven_a_side_is_not_an_attendance_figure(self):
+        self.assertEqual(writer.banned_problems(["JFLは11人制サッカーのリーグです。"]), [])
+
+    def test_rejects_exclamation_marks_from_the_model(self):
+        article = with_text(good_article(), "スタジアムへ行こう！")
+        self.assertTrue(any("感嘆符" in p for p in writer.check(article, [])))
+
+    def test_the_prompt_names_a_reader_and_the_allowed_facts(self):
+        prompt = writer.build_prompt("2026-12-13", [])
+        self.assertIn("想定する読者", prompt)
+        self.assertIn("1986年", writer.SYSTEM)
+        self.assertIn("本牧", writer.SYSTEM)
 
 
 class WriteArticleTest(unittest.TestCase):
@@ -108,6 +152,7 @@ class WriteArticleTest(unittest.TestCase):
         with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "test-key-not-real"}):
             article = writer.write_article("2026-11-24", ["前の記事"], client=client)
         self.assertEqual(article["category"], "観戦ガイド")
+        self.assertTrue(article["audience"])                  # 読者像は題材の割り当てから付く
         sent = client.calls[0]
         self.assertEqual(sent["response_format"]["type"], "json_schema")
         self.assertTrue(sent["response_format"]["json_schema"]["strict"])
@@ -130,11 +175,32 @@ class WriteArticleTest(unittest.TestCase):
             self.assertIsNone(writer.write_article("2026-11-24", [], client=client))
 
     def test_returns_none_when_a_guardrail_trips(self):
-        bad = good_article()
-        bad["body"][0] = "前節は3-0で勝利しました。" + bad["body"][0]
-        client = FakeClient(bad)
+        bad = with_text(good_article(), "前節は3-0で勝利しました。")
+        client = FakeClient([bad, good_article()])
         with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "test-key-not-real"}):
             self.assertIsNone(writer.write_article("2026-11-24", [], client=client))
+        # 架空のスコアを書いた原稿は書き直させない（表現だけ消して通るのを防ぐ）
+        self.assertEqual(len(client.calls), 1)
+
+    def test_a_short_article_is_rewritten_once_with_the_reason(self):
+        short = good_article()
+        short["sections"] = short["sections"][:2]
+        client = FakeClient([short, good_article()])
+        with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "test-key-not-real"}):
+            article = writer.write_article("2026-11-24", [], client=client)
+        self.assertIsNotNone(article)
+        self.assertEqual(len(client.calls), 2)
+        retry_prompt = client.calls[1]["messages"][1]["content"]
+        self.assertIn("前回の原稿は次の理由で使えませんでした", retry_prompt)
+        self.assertIn("章", retry_prompt)
+
+    def test_gives_up_after_the_second_short_article(self):
+        short = good_article()
+        short["sections"] = short["sections"][:2]
+        client = FakeClient(short)
+        with mock.patch.dict("os.environ", {"OPENAI_API_KEY": "test-key-not-real"}):
+            self.assertIsNone(writer.write_article("2026-11-24", [], client=client))
+        self.assertEqual(len(client.calls), writer.ATTEMPTS)
 
 
 class EditProblemsTest(unittest.TestCase):
@@ -152,6 +218,11 @@ class EditProblemsTest(unittest.TestCase):
         found = writer.edit_problems(article)
         self.assertTrue(any("スコア" in p for p in found))
         self.assertTrue(any("試合結果" in p for p in found))
+
+    def test_a_human_cannot_publish_a_scoreline_inside_a_section_either(self):
+        article = {"category": "観戦ガイド", "title": "見出し", "summary": "要約", "lead": "導入",
+                   "sections": [{"heading": "章", "body": ["Y.S.C.C.は2-1で勝利した。"], "items": []}]}
+        self.assertTrue(any("スコア" in p for p in writer.edit_problems(article)))
 
     def test_rejects_an_empty_body(self):
         self.assertTrue(writer.edit_problems({"category": "観戦ガイド", "title": "a",

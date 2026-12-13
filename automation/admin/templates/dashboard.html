@@ -1,29 +1,62 @@
-{% extends "base.html" %}{% block title %}下書きと公開{% endblock %}
+{% extends "base.html" %}{% block title %}ホーム{% endblock %}
 {% block content %}
-<section class="admin-panel">
-<div class="admin-heading"><div><p class="eyebrow"><span></span> DRAFTS</p><h1>確認待ちの下書き</h1>
-<p class="admin-note">毎日の記事はここに下書きとして届きます。<strong>「公開する」を押すまでサイトには出ません。</strong>押さずに日が過ぎても、下書きのまま残ります。</p></div>
-{% if not has_today %}<form method="post" action="{{ url_for('new_draft') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn btn-outline-dark" type="submit">今日（{{ today }}）の下書きを作る</button></form>{% endif %}
-</div>
-{% if drafts %}<ul class="admin-list">
+<header class="adm-head"><div><p class="adm-eyebrow">ホーム</p><h1>今日の作業</h1>
+<p class="adm-help">毎朝、その日の記事が<strong>下書き</strong>として届きます。内容を確かめて「公開する」を押したときだけサイトに載ります。</p></div></header>
+
+<section class="adm-today" aria-labelledby="today-title">
+<p class="adm-eyebrow num">{{ today }}</p>
+{% if today_post %}
+<h2 id="today-title"><span class="adm-state ok">公開済み</span>今日の記事は公開しました</h2>
+<p class="adm-help">{{ today_post.title }}</p>
+<a class="btn btn-secondary" href="{{ base }}blog/{{ today_post.id }}.html" target="_blank" rel="noopener">公開ページを見る</a>
+{% elif today_draft %}
+<h2 id="today-title"><span class="adm-state draft">確認待ち</span>今日の下書きが届いています</h2>
+<p class="adm-help">{{ today_draft.headline }}</p>
+<a class="btn btn-primary" href="{{ url_for('draft', draft_id=today_draft.id) }}">確認して公開する</a>
+{% else %}
+<h2 id="today-title"><span class="adm-state">未作成</span>今日の下書きはまだありません</h2>
+<p class="adm-help">毎朝自動で作られます。今すぐ作る場合は下のボタンを押してください（1分ほどかかります）。</p>
+<form method="post" action="{{ url_for('new_draft') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn btn-primary" type="submit">今日の下書きを作る</button></form>
+{% endif %}
+</section>
+
+<dl class="adm-stats">
+<div><dt>確認待ちの下書き</dt><dd class="num">{{ drafts|length }}<small>件</small></dd></div>
+<div><dt>公開中の記事</dt><dd class="num">{{ post_count }}<small>本</small></dd></div>
+<div><dt>最後に公開した日</dt><dd class="num">{{ posts[0].date if posts else '—' }}</dd></div>
+</dl>
+
+<section class="adm-card" id="drafts" aria-labelledby="drafts-title">
+<div class="adm-card-head"><h2 id="drafts-title">確認待ちの下書き</h2>
+<p class="adm-help">押さずに日が過ぎても、公開されずに下書きのまま残ります。</p></div>
+{% if drafts %}<ul class="adm-rows">
 {% for d in drafts %}<li>
-<div class="admin-item-main"><span class="admin-date">{{ d.date }}</span>
-<span class="admin-badge {{ d.status }}">{{ '非公開に戻した記事' if d.status == 'unpublished' else '下書き' }}</span>
-{% if d.photo %}<span class="admin-badge">写真あり</span>{% endif %}
-{% if d.problems %}<span class="admin-badge warn">要修正 {{ d.problems|length }}件</span>{% endif %}
-<strong>{{ d.headline }}</strong><small>{{ d.note }}</small></div>
-<a class="btn btn-navy" href="{{ url_for('draft', draft_id=d.id) }}">確認・公開 <span>→</span></a>
+<a class="adm-row" href="{{ url_for('draft', draft_id=d.id) }}">
+<span class="adm-thumb">{% if d.has_photo %}<img src="{{ url_for('draft_photo', draft_id=d.id) }}" alt="" width="160" height="90" loading="lazy">{% else %}<span>写真なし</span>{% endif %}</span>
+<span class="adm-row-main"><span class="adm-row-meta"><span class="num">{{ d.date }}</span>
+{% if d.status == 'unpublished' %}<span class="adm-state">非公開に戻した記事</span>{% else %}<span class="adm-state draft">下書き</span>{% endif %}
+{% if d.fallback %}<span class="adm-state warn">短い予備の記事</span>{% endif %}
+{% if d.problems %}<span class="adm-state error">要修正 {{ d.problems|length }}件</span>{% endif %}
+<span class="tag tag-jp">{{ d.category }}</span></span>
+<strong>{{ d.headline }}</strong></span>
+<span class="adm-row-go">開く</span></a>
 </li>{% endfor %}</ul>
-{% else %}<p class="admin-empty">確認待ちの下書きはありません。</p>{% endif %}
+{% else %}<p class="adm-empty">確認待ちの下書きはありません。</p>{% endif %}
 </section>
-<section class="admin-panel">
-<div class="admin-heading"><div><p class="eyebrow"><span></span> PUBLISHED</p><h2>公開中の記事</h2></div>
-<form method="post" action="{{ url_for('rebuild') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="admin-link" type="submit">公開サイトを書き出し直す</button></form></div>
-<ul class="admin-list">
-{% for p in posts %}<li>
-<div class="admin-item-main"><span class="admin-date">{{ p.date }}</span>{% if p.hero %}<span class="admin-badge">写真あり</span>{% endif %}
-<strong><a href="{{ base }}blog/{{ p.id }}.html" target="_blank" rel="noopener">{{ p.title }} ↗</a></strong></div>
-<a class="admin-link" href="{{ url_for('confirm_unpublish', post_id=p.id) }}">非公開にする</a>
+
+<section class="adm-card" id="posts" aria-labelledby="posts-title">
+<div class="adm-card-head"><h2 id="posts-title">公開中の記事</h2>
+<p class="adm-help">新しい順に40本まで表示しています。「非公開にする」と下書きに戻り、直してから公開し直せます。</p></div>
+<ul class="adm-rows">
+{% for p in posts %}<li class="adm-row adm-row-static">
+<span class="adm-row-main"><span class="adm-row-meta"><span class="num">{{ p.date }}</span><span class="adm-state ok">公開中</span><span class="tag tag-jp">{{ p.category }}</span></span>
+<strong><a href="{{ base }}blog/{{ p.id }}.html" target="_blank" rel="noopener">{{ p.title }}</a></strong></span>
+<a class="btn btn-secondary btn-sm" href="{{ url_for('confirm_unpublish', post_id=p.id) }}">非公開にする</a>
 </li>{% endfor %}</ul>
 </section>
+
+<details class="adm-card adm-maint"><summary>メンテナンス</summary>
+<p class="adm-help">公開サイトの表示がおかしいときだけ使います。公開中の記事からページを作り直し、GitHubにも送ります。記事は増えも減りもしません。</p>
+<form method="post" action="{{ url_for('rebuild') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn btn-secondary btn-sm" type="submit">公開サイトを書き出し直す</button></form>
+</details>
 {% endblock %}

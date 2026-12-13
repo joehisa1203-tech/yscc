@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block title %}エラー{% endblock %}
 {% block content %}
-<section class="admin-panel"><h1>{{ error.code }}</h1><p>{{ error.description }}</p>
-<p><a class="admin-link" href="{{ url_for('dashboard') }}">管理画面のトップへ</a></p></section>
+<section class="adm-card adm-narrow"><p class="adm-eyebrow num">{{ error.code }}</p><h1>ページを表示できませんでした</h1><p class="adm-help">{{ error.description }}</p>
+<p><a class="btn btn-secondary" href="{{ url_for('dashboard') }}">管理画面のホームへ</a></p></section>
 {% endblock %}

@@ -16,6 +16,7 @@ GitHubへのpushは記録用（Renderは使っていない。`docs/status.md` �
 | `docs/status.md` | **現在地・決まっている方針・残課題**（まずここを読む） |
 | `docs/automation.md` | 下書きを作る側（AI執筆・Drive写真・環境変数・nginx構成） |
 | `docs/admin.md` | **管理画面と公開ボタン**（流れ・ログインの守り・管理者アカウント・本番nginx） |
+| `docs/design.md` | **デザインの規範**（色・文字・余白・部品・ページ構成・画像の条件と出典） |
 
 ## このリポジトリ固有の地雷
 
@@ -56,8 +57,16 @@ GitHubへのpushは記録用（Renderは使っていない。`docs/status.md` �
   しかも検査対象が公開先になるため**テストは緑のまま通る**。
   `automation/tests/test_writer.py` の `ExportSiteTest` は書き出し先が一時ディレクトリで
   あること自体を検査する（`assertEqual(target, export)`）。ここを外すと落ちる。
-- CSSは `styles.css`（元デザイン）と `football.css`（サッカー版の上書き）の2枚。
-  **新しい色・角丸・影を発明しない。** 既存の変数（`:root` の `--navy` 等）を使う。
+- **見た目の規範は `docs/design.md`。** CSSは公開サイトの `site.css` 1枚（管理画面は
+  それに `automation/admin/static/admin.css` を重ねる）。**新しい色・角丸・影・グラデーションを
+  発明しない。** `site.css` の `:root` の変数を使う。規範に無い値を足すなら先に `docs/design.md` を直す。
+- **`index.html` のヘッダー・フッター・ブログ欄は生成物。** `<!-- build:header -->` 等の目印の
+  間は `scripts/daily_blog.py` の `build()` が毎回書き換える。手で直すと次の公開で消える。
+- **本番コンテナはメインのチェックアウト（`/home/ubuntu/BLOG/ycss`）をそのまま使う。**
+  admin・scheduler は `./:/app` をマウントし、公開ボタンで `git commit` と `push HEAD:main` をする。
+  そこでブランチを切り替えたり作業中のファイルを置いたりすると、**作業中のコードが公開・pushされる。**
+  開発は `git worktree add ../ycss-<名前> <ブランチ>` の別ディレクトリで行う（2026-12-13 に一度
+  メインで編集しかけて気づいた）。
 
 ## 確認コマンド
 

@@ -90,8 +90,8 @@ button{font:inherit;color:inherit}
 .hero-note{margin-top:32px;font-size:12px;color:var(--ink-3)}
 .hero-visual{grid-column:7/13;position:relative;margin:0}
 .hero-visual img{width:100%;aspect-ratio:4/3;object-fit:cover}
-.hero-visual figcaption{margin-top:8px;font-size:12px;color:var(--ink-3)}
-.next-card{position:absolute;left:-48px;bottom:56px;width:min(400px,80%);background:var(--ink);color:var(--white);padding:28px 32px}
+.hero-visual figcaption{margin-top:8px;font-size:12px;color:var(--ink-3);text-align:right}
+.next-card{position:absolute;left:-48px;bottom:-24px;width:min(400px,80%);background:var(--ink);color:var(--white);padding:28px 32px}
 .next-card[hidden]{display:none}
 .next-card .label{color:#AFC0D6;display:flex;align-items:center;gap:8px}
 .next-card .label::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--orange)}
@@ -144,13 +144,15 @@ button{font:inherit;color:inherit}
 .card{display:flex;flex-direction:column;color:var(--ink)}
 .card:hover{text-decoration:none}
 .card:hover h3{color:var(--blue)}
-.card-media{position:relative;aspect-ratio:16/9;background:var(--ink);overflow:hidden}
+.card-media{position:relative;aspect-ratio:16/9;background:var(--paper);overflow:hidden}
 .card-media img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
 .card:hover .card-media img{transform:scale(1.02)}
-.card-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:20px 24px;color:var(--white)}
-.card-placeholder span{font:600 12px var(--latin);letter-spacing:.08em;color:#AFC0D6}
+.card-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:20px 24px;color:var(--ink);border:1px solid var(--line)}
+.card-placeholder span{font:600 12px var(--latin);letter-spacing:.08em;color:var(--ink-3)}
 .card-placeholder strong{font-size:20px;font-weight:700;letter-spacing:.06em}
-.card-placeholder svg{position:absolute;right:-40px;bottom:-60px;width:220px;height:220px;opacity:.16}
+.card-placeholder svg{position:absolute;right:-48px;bottom:-72px;width:240px;height:240px;color:var(--blue);opacity:.14}
+.card-feature .card-placeholder strong{font-size:28px}
+.card-feature .card-placeholder svg{width:420px;height:420px;right:-80px;bottom:-140px}
 .card-meta{display:flex;align-items:center;gap:12px;margin-top:20px;font-size:13px;color:var(--ink-3)}
 .card-meta .num{font-weight:500}
 .card h3{font-size:19px;line-height:1.6;margin-top:10px;transition:color .15s}
@@ -249,7 +251,7 @@ button{font:inherit;color:inherit}
 .checklist li{position:relative;padding:14px 0 14px 36px;border-bottom:1px solid var(--line);font-size:16px;line-height:1.7}
 .checklist li::before{content:"";position:absolute;left:4px;top:18px;width:16px;height:16px;border:1.5px solid var(--ink-3);border-radius:2px}
 .sources{margin-top:72px;padding:32px 36px;border:1px solid var(--line)}
-.sources h2{font-size:17px;line-height:1.5}
+.prose .sources h2{display:block;margin:0;padding:0;border:0;font-size:17px;line-height:1.5}
 .sources ul{list-style:none;margin-top:16px;display:grid;gap:10px}
 .sources a{display:inline-flex;align-items:center;font-weight:700;font-size:15px}
 .sources p{margin-top:20px;font-size:13px;color:var(--ink-3);line-height:1.8}
@@ -269,9 +271,11 @@ button{font:inherit;color:inherit}
   .hero .wrap{grid-template-columns:1fr;gap:48px}
   .hero-copy,.hero-visual{grid-column:1/-1}
   .hero-copy{max-width:640px}
-  .next-card{left:24px;bottom:24px}
+  .next-card{left:24px;bottom:-24px}
+  .hero-visual figcaption{padding-top:32px}
   .fixture{grid-template-columns:120px 100px 1fr;}
   .fixture-action{grid-column:3;justify-self:start;text-align:left}
+  .journal-grid{grid-template-columns:1fr}
   .journal-grid .card-feature,.journal-side{grid-column:1/-1}
   .post-grid{grid-template-columns:repeat(2,1fr)}
   .article-layout{grid-template-columns:minmax(0,680px);justify-content:center}
@@ -294,7 +298,8 @@ button{font:inherit;color:inherit}
   .hero-lead{font-size:16px;margin-top:20px}
   .hero-actions{margin-top:32px}
   .hero-actions .btn{flex:1 1 100%}
-  .next-card{position:static;width:100%;padding:24px}
+  .next-card{position:static;width:100%;padding:24px;margin-top:16px}
+  .hero-visual figcaption{padding-top:0;text-align:left}
   .next-date strong{font-size:38px}
   .fixture{grid-template-columns:1fr;gap:12px;padding:24px 0}
   .fixture-date{display:flex;align-items:baseline;gap:12px}
@@ -309,6 +314,7 @@ button{font:inherit;color:inherit}
   .card-row{grid-template-columns:112px 1fr;gap:16px}
   .faq summary{font-size:16px}
   .faq details p{padding-right:0}
+  .footer-top{grid-template-columns:1fr}
   .footer-brand,.footer-nav{grid-column:1/-1}
   .footer-top{gap:40px}
   .page-head{padding:48px 0 40px}

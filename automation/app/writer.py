@@ -22,57 +22,107 @@ import re
 # 事業者に依存しない）。両方を並べて持たないのは、どちらが使われているか
 # 分からなくなるのを避けるため。
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-4.1-mini")
-MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS", "2000"))
+# 構造化した長めの記事（2,000〜3,500字）を1回で返させるため、出力の上限を大きく取る。
+# 2,000 では途中で切れて finish_reason が length になり、毎回予備の記事に落ちる。
+MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS", "6000"))
 CATEGORIES = ("観戦ガイド", "クラブを知る", "横浜の街")
-# 人が選べるカテゴリー。トップページの絞り込みボタン（index.html の data-cat）と同じ並び。
+# 人が選べるカテゴリー。ブログ一覧の絞り込み（scripts/daily_blog.py の CATEGORIES）と同じ並び。
 # 「試合情報」はLLMには書かせない（試合の事実を知らないため）が、人が書いた記事には使う。
 EDIT_CATEGORIES = ("観戦ガイド", "試合情報", "横浜の街", "クラブを知る")
 
-SYSTEM = """あなたはY.S.C.C.横浜（日本フットボールリーグ=JFLに所属するサッカークラブ）の
-非公式ファンメディア「BLUE COURT」の編集者です。ホームゲームの観客を増やすために、
-読者が「次の週末にスタジアムへ行ってみよう」と思える短い記事を日本語で書きます。
+# LLMが使ってよい事実はこれだけ。サイトに既に載っている内容と、クライアントから
+# 説明を受けたクラブの概要に限る。ここに無い年号・人名・出来事・数字は書かせない
+# （2026-11-27 の記事に、裏付けのない「設立の経緯」が書かれていた）。
+FACTS = """- Y.S.C.C.（横浜スポーツ＆カルチャークラブ）は1986年に始まった、横浜市の本牧エリアを拠点とする総合型地域スポーツクラブ。
+- サッカーのトップチーム「Y.S.C.C.横浜」は日本フットボールリーグ（JFL）に所属している。
+- JFLは全国のクラブが参加する11人制サッカーのリーグ。日程・順位・結果はJFL公式サイトで確認できる。
+- ホームゲームの会場は試合ごとに異なる。主な会場は次の2つ。
+  - 神奈川県立保土ケ谷公園サッカー場（横浜市保土ケ谷区）。保土ケ谷駅からバスを使う行き方がある。屋外の天然芝。
+  - ニッパツ三ツ沢球技場（横浜市神奈川区）。三ツ沢上町駅から徒歩約15分。横浜駅方面からのバスもある。
+- HOMEはY.S.C.C.横浜が主催する試合、AWAYは相手クラブのホームで行う試合。
+- チケットはY.S.C.C.公式チケットサイトで扱う。無料登録して試合を選び、購入後はスマートフォンに表示するQRコードで入場する。スクリーンショットでは入場できない。
+- 料金・発売状況・開場時刻・持ち込みや応援のルールは試合ごとに公式が案内する。
+- YS-BASEはクラブが運営する横浜市瀬谷区の天然芝スポーツパーク。利用条件や空き状況はYS-BASE公式の予約ページで確認する。"""
+
+SYSTEM = f"""あなたはY.S.C.C.横浜（日本フットボールリーグ=JFLに所属するサッカークラブ）を応援する
+独立したファンメディア「BLUE COURT」の編集者です。企業のオウンドメディアとして恥ずかしくない品質で、
+読者が「次の週末にスタジアムへ行ってみよう」と思える、読みごたえのある記事を日本語で書きます。
+
+使ってよい事実（これ以外の事実・年号・人名・出来事・数字は書かない）:
+{FACTS}
 
 絶対に守ること（破った記事は破棄されます）:
 - 試合結果・スコア・順位・得点者を書かない。あなたは試合を見ていません。
 - 観客数・来場者数を書かない。
 - チケットの料金・残席・発売状況を書かない。「公式サイトで確認」と案内する。
-- 選手・監督・クラブ関係者のコメントや発言を作らない。
+- 選手・監督・クラブ関係者のコメントや発言を作らない。実在の選手名を書かない。
 - スクールやイベントの募集条件・日程・定員を作らない。
+- クラブの歴史・設立の経緯・エピソードを、上の事実以上に作らない（「〜という思いで集まった」など）。
+- 店名・施設名・メニューなど、上にない固有名詞を作らない。
+- 上にないサービスや手順（専用アプリ、紙のチケット、再入場、座席の種類、売店など）を書かない。
 - クラブ公式を装わない。「独立したファンメディア」として書く。
 - フットサル（F.LEAGUE）の話題を混ぜない。このメディアは11人制サッカー専門です。
-- 具体的な数字（人数・金額・点数）を新しく作らない。
+- 具体的な数字（人数・金額・点数・時刻）を新しく作らない。住所の番地は書かない（区名と駅名まで）。
+- クラブ名は必ず「Y.S.C.C.横浜」（クラブ全体を指すときは「Y.S.C.C.」）と書く。「YSC」「YSCC横浜」とは書かない。
 
-書き方:
-- 読者は「サッカーをあまり見たことがない横浜の人」です。専門用語には短い説明を添える。
-- 本文は3段落。各段落は100〜200文字。1〜2文で終わる短い段落は書かない。
-- 煽らない。感嘆符を多用しない。断定できないことは断定しない。
-- 観戦の楽しみ方、スタジアムでの過ごし方、サッカーの見どころ、横浜の街、
-  クラブの成り立ちなど、調べなくても書ける普遍的な話題を選ぶ。
-- 事実関係が必要なところは「公式サイトの最新情報を確認してください」と書く。"""
+文体:
+- です・ます調。落ち着いた、信頼できる企業メディアの文章。
+- 感嘆符（！）、絵文字、顔文字を使わない。煽らない。誇張しない。
+- 「いかがでしたか」「〜してみてはいかがでしょうか」の多用、「魅力満載」「必見」などの決まり文句を使わない。
+- 専門用語には短い説明を添える。断定できないことは断定しない。
+- 事実確認が必要なところは「公式サイトの最新情報を確認してください」と書く。ただし記事全体で2回まで。
+- 導入は読者の状況や気持ちから書き始める。「この記事では」「お伝えします」のような説明は1回まで。
+- 1つの話題（チケットの買い方、会場への行き方など）は1つの章でだけ扱う。章をまたいで同じことを書かない。
+- 抽象的な励まし（「気負わず楽しみましょう」等）で段落を埋めない。具体的な場面・見る場所・行動を書く。
+
+構成（この順で、すべて埋める）:
+- title: 記事の見出し。18〜36文字。読者が得られることが分かる具体的な言葉にする。日付は入れない。
+- summary: 一覧とSNSに出る要約。60〜100文字。
+- lead: 導入。200〜300文字。誰に向けた、何が分かる記事かを最初に示す。
+- points: 「この記事でわかること」。ちょうど3つ。各20〜45文字の体言止めか短い文。
+- sections: 本文の章。必ず5つ。
+  - heading: 章の見出し。10〜28文字。
+  - body: 必ず3段落。各段落は200〜260文字（4〜5文）。理由・具体的な場面・読者がとる行動を書き、
+    1〜2文で終わる短い段落は書かない。
+  - items: 箇条書きが役立つ章（持ち物・手順・確認事項）だけ3〜6項目（各10〜40文字）。不要なら空の配列。
+- 本文全体（lead・sections）で3,000〜3,800文字。短い記事は破棄されます。同じ内容を章をまたいで繰り返さない。"""
 
 SCHEMA = {
     "type": "object",
     "properties": {
         "category": {"type": "string", "enum": list(CATEGORIES)},
-        "title": {"type": "string", "description": "記事の見出し。20〜40文字程度。日付は含めない"},
-        "summary": {"type": "string", "description": "一覧に出る要約。40〜80文字程度"},
-        "body": {
+        "title": {"type": "string", "description": "記事の見出し。18〜36文字。日付は含めない"},
+        "summary": {"type": "string", "description": "一覧に出る要約。60〜100文字"},
+        "lead": {"type": "string", "description": "導入。180〜280文字"},
+        # minItems/maxItems はOpenAIのstrictモードが受け付けないため書かない。数は check() が判定する。
+        "points": {"type": "array", "description": "この記事でわかること。ちょうど3つ",
+                   "items": {"type": "string"}},
+        "sections": {
             "type": "array",
-            # minItems/maxItems はOpenAIのstrictモードが受け付けないため書かない。
-            # 段落数は check() が3〜4本で判定する。
-            "description": "本文の段落。必ず3段落。各段落100〜200文字（短い段落は不可）",
-            "items": {"type": "string"},
+            "description": "本文の章。必ず5つ",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "heading": {"type": "string", "description": "章の見出し。10〜28文字"},
+                    "body": {"type": "array", "description": "必ず3段落。各200〜260文字",
+                             "items": {"type": "string"}},
+                    "items": {"type": "array", "description": "箇条書き。不要なら空の配列",
+                              "items": {"type": "string"}},
+                },
+                "required": ["heading", "body", "items"],
+                "additionalProperties": False,
+            },
         },
     },
-    "required": ["category", "title", "summary", "body"],
+    "required": ["category", "title", "summary", "lead", "points", "sections"],
     "additionalProperties": False,
 }
 
-# 検出したら記事を捨てる表現。右側はログに出す理由。
+# 検出したら記事を捨てる表現。右側はログに出す理由。人が管理画面で直した本文にも使う。
 BANNED = [
     (r"\d+\s*[-−–―ー]\s*\d+", "スコアのような数字の並び"),
     (r"\d+\s*点", "得点の記述"),
-    (r"\d+\s*人", "人数（観客数）の記述"),
+    (r"\d+\s*人(?!制)", "人数（観客数）の記述"),  # 「11人制」は除く
     (r"\d+\s*円", "料金の記述"),
     (r"観客数|来場者数|入場者数", "観客数の記述"),
     (r"残席|完売|売り切れ|売切|即完", "チケット在庫の記述"),
@@ -82,6 +132,17 @@ BANNED = [
     (r"優勝|昇格が決|降格が決", "順位の確定情報"),
     (r"フットサル|F\.LEAGUE|ysccfutsal", "フットサルの混入"),
     (r"公式(サイト|メディア|アカウント)です", "公式を装う表現"),
+    # クラブ名の誤記。正しくは「Y.S.C.C.横浜」（クラブ全体は「Y.S.C.C.」）。2026-12-13 利用者の指摘。
+    (r"(?<![A-Za-z.])YSC(?![A-Za-z])", "クラブ名の誤記（YSC → Y.S.C.C.）"),
+    (r"Y\.S\.C\.(?!C)", "クラブ名の誤記（Y.S.C. → Y.S.C.C.）"),
+    (r"YSCC横浜", "クラブ名の表記（「Y.S.C.C.横浜」と書く）"),
+]
+
+# AIの文章だけに課す文体の検査（人の編集には課さない）。
+STYLE_NG = [
+    (r"[!！]", "感嘆符"),
+    (r"いかがでしたか", "決まり文句（いかがでしたか）"),
+    (r"魅力満載|必見|見逃せない", "煽る決まり文句"),
 ]
 
 
@@ -96,6 +157,18 @@ def status() -> str:
     return f"configured (model {MODEL})"
 
 
+def article_text(article: dict) -> list[str]:
+    """記事の文字をすべて並べる（禁止表現の検査と文字数に使う）。旧形式（body だけ）にも対応。"""
+    parts = [str(article.get("title", "")), str(article.get("summary", "")), str(article.get("lead", ""))]
+    parts += [str(p) for p in article.get("points") or []]
+    for section in article.get("sections") or []:
+        parts.append(str(section.get("heading", "")))
+        parts += [str(p) for p in section.get("body") or []]
+        parts += [str(i) for i in section.get("items") or []]
+    parts += [str(p) for p in article.get("body") or []]
+    return [p for p in parts if p.strip()]
+
+
 def check(article: dict, recent_titles: list[str]) -> list[str]:
     """Return every reason this article must not be published. Empty = publishable."""
     problems: list[str] = []
@@ -104,20 +177,44 @@ def check(article: dict, recent_titles: list[str]) -> list[str]:
         problems.append(f"カテゴリーが規定外: {category!r}")
     title = str(article.get("title", ""))
     summary = str(article.get("summary", ""))
-    body = article.get("body") or []
-    if not 10 <= len(title) <= 70:
+    lead = str(article.get("lead", ""))
+    points = article.get("points") or []
+    sections = article.get("sections") or []
+    if not 12 <= len(title) <= 48:
         problems.append(f"タイトルの長さが範囲外: {len(title)}文字")
-    if not 20 <= len(summary) <= 140:
+    if not 40 <= len(summary) <= 140:
         problems.append(f"要約の長さが範囲外: {len(summary)}文字")
-    if not isinstance(body, list) or not 3 <= len(body) <= 4:
-        problems.append(f"段落数が範囲外: {len(body) if isinstance(body, list) else type(body)}")
+    if not 120 <= len(lead) <= 400:
+        problems.append(f"導入の長さが範囲外: {len(lead)}文字")
+    if not isinstance(points, list) or len(points) != 3 or not all(8 <= len(str(p)) <= 80 for p in points):
+        problems.append("「この記事でわかること」が3つでない、または長さが範囲外")
+    if not isinstance(sections, list) or not 4 <= len(sections) <= 6:
+        problems.append(f"章の数が範囲外: {len(sections) if isinstance(sections, list) else type(sections)}")
     else:
-        for index, paragraph in enumerate(body, 1):
-            if not isinstance(paragraph, str) or not 60 <= len(paragraph) <= 400:
-                problems.append(f"{index}段落目の長さが範囲外")
-    if title in recent_titles or any(title in t for t in recent_titles):
+        for index, section in enumerate(sections, 1):
+            heading = str(section.get("heading", ""))
+            body = section.get("body") or []
+            items = section.get("items") or []
+            if not 4 <= len(heading) <= 40:
+                problems.append(f"{index}章の見出しの長さが範囲外")
+            if not 2 <= len(body) <= 4:
+                problems.append(f"{index}章の段落数が範囲外: {len(body)}")
+            if any(not isinstance(p, str) or not 80 <= len(p) <= 400 for p in body):
+                problems.append(f"{index}章に短すぎる／長すぎる段落がある")
+            if items and (len(items) > 8 or any(not 4 <= len(str(i)) <= 80 for i in items)):
+                problems.append(f"{index}章の箇条書きが範囲外")
+        total = len(lead) + sum(len(str(p)) for s in sections for p in (s.get("body") or []))
+        if total < 1800:
+            problems.append(f"本文が短すぎる: {total}文字（1,800文字以上）")
+    if title in recent_titles or any(title and title in t for t in recent_titles):
         problems.append("最近の記事と同じタイトル")
-    problems.extend(banned_problems([title, summary, *[p for p in body if isinstance(p, str)]]))
+    text = article_text(article)
+    problems.extend(banned_problems(text))
+    joined = "\n".join(text)
+    for pattern, reason in STYLE_NG:
+        found = re.search(pattern, joined)
+        if found:
+            problems.append(f"文体: {reason}（該当: {found.group(0)!r}）")
     return problems
 
 
@@ -144,7 +241,7 @@ def edit_problems(article: dict) -> list[str]:
         problems.append(f"カテゴリーが規定外: {article.get('category')!r}")
     title = str(article.get("title", "")).strip()
     summary = str(article.get("summary", "")).strip()
-    body = [p for p in (article.get("body") or []) if isinstance(p, str) and p.strip()]
+    body = [p for p in article_text({**article, "title": "", "summary": ""}) if p.strip()]
     if not title:
         problems.append("タイトルが空です")
     if not summary:
@@ -155,62 +252,109 @@ def edit_problems(article: dict) -> list[str]:
     return problems
 
 
-# 題材を日付で回す。空のプロンプトだと「スタジアム周辺の街歩き」のような無難な
+# 読者像。記事ごとに1人に絞って書かせる（誰にでも向けた文章は誰にも届かない）。
+# 記事ページの「こんな方へ」に表示する。
+READERS = {
+    "first": "はじめてスタジアムへ行く、横浜・神奈川に住む社会人",
+    "family": "子どもと一緒に週末の過ごし方を探している家族",
+    "player": "サッカー経験があり、地元のクラブをもっと知りたい人",
+    "town": "横浜の街歩きやお出かけが好きな人",
+    "local": "地域のスポーツ活動に関心がある、横浜で暮らす人",
+}
+
+# 題材と読者を日付で回す。空のプロンプトだと「スタジアム周辺の街歩き」のような無難な
 # 題材に寄り、3回続けてほぼ同じ記事になった（2026-11-23の実測）。
 THEMES = (
-    "初観戦の準備（持ち物・服装・到着時刻）",
-    "スタジアムへの行き方と会場の見分け方",
-    "サッカーの見どころ（ボールのない場所の動き）",
-    "電子チケットの買い方と当日の入場",
-    "家族や子どもと行く観戦",
-    "一人で行く観戦の楽しみ方",
-    "友人をサッカー観戦に誘うときの伝え方",
-    "セットプレー（CK・FK）の見方",
-    "守備から攻撃に変わる瞬間の面白さ",
-    "ゴールキーパーの仕事を見る",
-    "JFLというリーグの位置づけと地域クラブ",
-    "Y.S.C.C.横浜というクラブの成り立ち",
-    "横浜の街とスポーツ観戦のある週末",
-    "観戦後に次の試合を探す習慣",
-    "選手の名前を覚えていく楽しみ",
-    "スタジアムでの撮影とまわりへの配慮",
+    ("初観戦の準備（持ち物・服装・到着時刻の考え方）", "first"),
+    ("スタジアムへの行き方と、2つの会場の見分け方", "first"),
+    ("サッカーの見どころ（ボールのない場所の動き）", "player"),
+    ("電子チケットの買い方と当日の入場の流れ", "first"),
+    ("家族や子どもと行くサッカー観戦の準備と楽しみ方", "family"),
+    ("一人で行く観戦の楽しみ方", "first"),
+    ("友人をサッカー観戦に誘うときの伝え方", "first"),
+    ("セットプレー（コーナーキック・フリーキック）の見方", "player"),
+    ("守備から攻撃に変わる瞬間の面白さ", "player"),
+    ("ゴールキーパーの仕事を見る", "player"),
+    ("JFLというリーグの位置づけと、地域クラブを応援する意味", "local"),
+    ("総合型地域スポーツクラブとしてのY.S.C.C.と、本牧・横浜とのつながり", "local"),
+    ("横浜の街とスポーツ観戦のある週末の組み立て方", "town"),
+    ("観戦後に次の試合を探す習慣", "first"),
+    ("選手の名前を覚えていく楽しみ", "first"),
+    ("スタジアムでの撮影とまわりへの配慮", "family"),
+    ("ホームとアウェーの違いと、それぞれの楽しみ方", "player"),
+    ("天然芝のYS-BASEで、観るだけでなく自分でもボールを蹴る楽しみ", "family"),
 )
 
 
-def theme_for(date: str) -> str:
+def theme_for(date: str) -> tuple[str, str]:
+    """(題材, 読者像) を返す。"""
     from datetime import datetime
     ordinal = datetime.strptime(date, "%Y-%m-%d").date().toordinal()
-    return THEMES[ordinal % len(THEMES)]
+    theme, reader = THEMES[ordinal % len(THEMES)]
+    return theme, READERS[reader]
 
 
-def build_prompt(date: str, recent_titles: list[str]) -> str:
+def build_prompt(date: str, recent_titles: list[str], retry_reasons: list[str] | None = None) -> str:
     recent = "\n".join("- " + t for t in recent_titles[:20]) or "- （まだありません）"
+    theme, reader = theme_for(date)
     return f"""{date}（日本時間）に公開する記事を1本書いてください。
 
-今日の題材: {theme_for(date)}
-この題材に沿って書いてください。題材から外れた無難な内容にしないでください。
+今日の題材: {theme}
+想定する読者: {reader}
+この読者が実際に抱く疑問や不安から書き始め、読み終えたときに次の行動（試合日程を見る、
+チケットサイトを確認する、会場への行き方を調べる等）が具体的に分かる記事にしてください。
+題材から外れた無難な内容にしないでください。
 
 直近に公開した記事のタイトル（内容と切り口が重ならないようにしてください）:
 {recent}
 
-出力はスキーマどおりのJSONのみ。タイトルに日付は入れないでください。"""
+出力はスキーマどおりのJSONのみ。タイトルに日付は入れないでください。""" + (
+        "\n\n前回の原稿は次の理由で使えませんでした。直して書き直してください:\n"
+        + "\n".join("- " + r for r in retry_reasons) if retry_reasons else "")
+
+
+# 1回目が検査で落ちたら、理由を添えてもう1回だけ書かせる。gpt-4.1-mini は文字数の
+# 指示より短く書くことが多く（2026-12-13 の試行で 1,300字前後）、理由を返すと直る。
+# 回数を増やさないのは、禁止表現で落ちた記事を何度も書き直させて通すことを避けるため。
+ATTEMPTS = 2
 
 
 def write_article(date: str, recent_titles: list[str], client=None) -> dict | None:
-    """One OpenAI API call. Returns a checked article, or None (caller falls back)."""
+    """OpenAI API calls (at most ATTEMPTS). Returns a checked article, or None (caller falls back)."""
     if not configured():
         print(f"[LLM] skipped: {status()}")
         return None
     if client is None:
         import openai  # imported here so the container runs without a key
         client = openai.OpenAI()
+    reasons: list[str] = []
+    for attempt in range(1, ATTEMPTS + 1):
+        article = _call(client, date, recent_titles, reasons)
+        if article is None:
+            return None
+        problems = check(article, recent_titles)
+        if not problems:
+            article["audience"] = theme_for(date)[1]
+            print(f"[LLM] wrote: {article['title']}")
+            return article
+        for problem in problems:
+            print(f"[LLM] rejected (attempt {attempt}): {problem}")
+        # 禁止表現（架空の結果・数字・コメント等）を含んだ原稿は書き直させない。
+        # 書き直しで表現だけ消えても、同じ思い込みが別の形で残りうるため。
+        if banned_problems(article_text(article)):
+            return None
+        reasons = problems
+    return None
+
+
+def _call(client, date: str, recent_titles: list[str], reasons: list[str]) -> dict | None:
     try:
         response = client.chat.completions.create(
             model=MODEL,
             max_tokens=MAX_TOKENS,
             messages=[
                 {"role": "system", "content": SYSTEM},
-                {"role": "user", "content": build_prompt(date, recent_titles)},
+                {"role": "user", "content": build_prompt(date, recent_titles, reasons or None)},
             ],
             response_format={
                 "type": "json_schema",
@@ -226,14 +370,7 @@ def write_article(date: str, recent_titles: list[str], client=None) -> dict | No
         print(f"[LLM] unusable finish_reason={choice.finish_reason!r}")
         return None
     try:
-        article = json.loads(choice.message.content)
+        return json.loads(choice.message.content)
     except (TypeError, ValueError) as error:
         print(f"[LLM] could not read the response: {error}")
         return None
-    problems = check(article, recent_titles)
-    if problems:
-        for problem in problems:
-            print(f"[LLM] rejected: {problem}")
-        return None
-    print(f"[LLM] wrote: {article['title']}")
-    return article

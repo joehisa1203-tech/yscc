@@ -88,7 +88,7 @@ def now_jst() -> str:
 
 EXT_ICON = ('<svg class="ext" viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
             '<path d="M6 3h7v7M13 3 4 12" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>')
-PITCH_SVG = ('<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false"><g fill="none" stroke="#fff" stroke-width="2">'
+PITCH_SVG = ('<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.5">'
              '<rect x="2" y="2" width="196" height="196"/><line x1="100" y1="2" x2="100" y2="198"/>'
              '<circle cx="100" cy="100" r="34"/><rect x="2" y="60" width="34" height="80"/>'
              '<rect x="164" y="60" width="34" height="80"/></g></svg>')
@@ -166,6 +166,14 @@ def head(title: str, description: str, canonical: str, root: str, extra: str = "
     )
 
 
+TITLE_PREFIX = re.compile(r"^\d{4}年\d{2}月\d{2}日のYSCC観戦ノート｜")
+
+
+def display_title(post: dict) -> str:
+    """画面に出すタイトル。旧記事の日付の前置きは、日付の表示と重複するので外す。"""
+    return TITLE_PREFIX.sub("", str(post.get("title", ""))) or str(post.get("title", ""))
+
+
 def display_date(date: str) -> str:
     return str(date).replace("-", ".")
 
@@ -201,7 +209,6 @@ def media(post: dict, root: str, eager: bool = False) -> str:
         return (f'<div class="card-media"><img src="{root}{escape(src)}" alt="{escape(hero.get("alt", ""))}" '
                 f'width="1600" height="900" loading="{loading}" decoding="async"></div>')
     return (f'<div class="card-media"><div class="card-placeholder">{PITCH_SVG}'
-            f'<span class="num">{escape(display_date(post["date"]))}</span>'
             f'<strong>{escape(post.get("category", ""))}</strong></div></div>')
 
 
@@ -211,7 +218,7 @@ def card(post: dict, root: str, variant: str = "") -> str:
             '<div class="card-body">'
             f'<div class="card-meta"><span class="num">{escape(display_date(post["date"]))}</span>'
             f'<span class="tag tag-jp">{escape(post.get("category", ""))}</span></div>'
-            f'<h3>{escape(post["title"])}</h3><p>{escape(post.get("summary", ""))}</p></div></a>')
+            f'<h3>{escape(display_title(post))}</h3><p>{escape(post.get("summary", ""))}</p></div></a>')
 
 
 def journal_block(posts: list[dict]) -> str:
@@ -293,7 +300,7 @@ def neighbours(post: dict, posts: list[dict]) -> tuple[dict | None, dict | None,
 
 
 def page(post: dict, posts: list[dict] | None = None) -> str:
-    title = str(post["title"])
+    title = display_title(post)
     summary = str(post.get("summary", ""))
     url = BASE + quote(article_url(post))
     hero = post.get("hero") or {}
@@ -312,9 +319,9 @@ def page(post: dict, posts: list[dict] | None = None) -> str:
     nav_html = related_html = ""
     if posts:
         older, newer, related = neighbours(post, posts)
-        prev_link = (f'<a class="prev" href="../{escape(article_url(older))}"><small>前の記事</small>{escape(older["title"])}</a>'
+        prev_link = (f'<a class="prev" href="../{escape(article_url(older))}"><small>前の記事</small>{escape(display_title(older))}</a>'
                      if older else "<span></span>")
-        next_link = (f'<a class="next" href="../{escape(article_url(newer))}"><small>次の記事</small>{escape(newer["title"])}</a>'
+        next_link = (f'<a class="next" href="../{escape(article_url(newer))}"><small>次の記事</small>{escape(display_title(newer))}</a>'
                      if newer else "")
         nav_html = f'<nav class="article-nav" aria-label="前後の記事">{prev_link}{next_link}</nav>'
         if related:

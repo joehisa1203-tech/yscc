@@ -29,8 +29,16 @@ LLM_ARTICLE = {
     "category": "観戦ガイド",
     "title": "スタジアムに着いてから試合開始までの過ごし方",
     "summary": "開場からキックオフまでの時間も観戦の一部です。初めてでも落ち着いて楽しむための順番を整えました。",
-    "body": ["一段落目。" * 10, "二段落目。" * 10, "三段落目。" * 10],
+    "lead": "導入の文章。" * 20,
+    "points": ["一つ目のわかること", "二つ目のわかること", "三つ目のわかること"],
+    "sections": [{"heading": f"{n}つ目の見出し", "body": ["一段落目。" * 20, "二段落目。" * 20],
+                  "items": ["持ち物A", "持ち物B"] if n == 1 else []} for n in range(1, 5)],
+    "audience": "はじめてスタジアムへ行く、横浜・神奈川に住む社会人",
 }
+# build() はトップページの目印の間にヘッダー・フッター・ブログ欄を差し込む。
+INDEX_HTML = ("<html><!-- build:header --><!-- /build:header --><main>top"
+              "<!-- build:journal --><!-- /build:journal --></main>"
+              "<!-- build:footer --><!-- /build:footer --></html>")
 
 
 @contextmanager
@@ -40,7 +48,7 @@ def sandbox(posts: list[dict] | None = None, article: dict | None = LLM_ARTICLE)
         export = Path(tmp) / "public"
         (root / "data").mkdir(parents=True)
         (root / "blog").mkdir()
-        (root / "index.html").write_text("<html>top</html>", encoding="utf-8")
+        (root / "index.html").write_text(INDEX_HTML, encoding="utf-8")
         (root / "data" / "posts.json").write_text(
             json.dumps({"posts": posts or []}, ensure_ascii=False), encoding="utf-8")
         patches = [
@@ -88,7 +96,7 @@ class DraftIsNotPublicTest(unittest.TestCase):
     def test_falls_back_to_the_written_rotation_when_the_llm_declines(self):
         with sandbox(article=None) as (root, _):
             draft = drafts.create_for("2026-11-29")
-            self.assertIn("定型", draft["note"])
+            self.assertIn("予備", draft["note"])
             self.assertTrue(draft["titlePrefix"].startswith("2026年11月29日"))
             self.assertEqual(drafts.problems(draft), [])
 
@@ -117,7 +125,11 @@ class PublishTest(unittest.TestCase):
             result = drafts.publish(draft["id"])
             post = posts_in(root)[0]
             self.assertEqual(post["id"], "2026-11-29-daily-football")
-            self.assertEqual(post["title"], "2026年11月29日のYSCC観戦ノート｜" + LLM_ARTICLE["title"])
+            # 新形式の記事のタイトルに日付の前置きは付けない（日付は別に表示する）。
+            self.assertEqual(post["title"], LLM_ARTICLE["title"])
+            self.assertEqual(post["sections"], LLM_ARTICLE["sections"])
+            self.assertEqual(post["audience"], LLM_ARTICLE["audience"])
+            self.assertNotIn("body", post)
             self.assertNotIn("status", post)
             self.assertTrue((export / "blog" / "2026-11-29-daily-football.html").exists())
             self.assertEqual(drafts.load(), [])
@@ -126,8 +138,8 @@ class PublishTest(unittest.TestCase):
     def test_an_edit_with_an_invented_result_is_not_published(self):
         with sandbox() as (root, export):
             draft = drafts.create_for("2026-11-29")
-            found = drafts.update(draft["id"], "観戦ガイド", "快勝", "要約です",
-                                  ["Y.S.C.C.は2-1で勝利した。"])
+            found = drafts.update(draft["id"], "観戦ガイド", "快勝", "要約です", "導入",
+                                  [], [{"heading": "結果", "body": ["Y.S.C.C.は2-1で勝利した。"]}])
             self.assertTrue(found)
             with self.assertRaises(drafts.DraftError):
                 drafts.publish(draft["id"])
@@ -138,13 +150,36 @@ class PublishTest(unittest.TestCase):
     def test_edits_are_what_gets_published(self):
         with sandbox() as (root, _):
             draft = drafts.create_for("2026-11-29")
-            drafts.update(draft["id"], "試合情報", "三ツ沢で会いましょう", "人が直した要約",
-                          ["人が書いた一段落目。", "", "二段落目。"])
+            drafts.update(draft["id"], "試合情報", "三ツ沢で会いましょう", "人が直した要約", "人が書いた導入",
+                          ["わかること", ""],
+                          [{"heading": "見出し", "body": ["人が書いた一段落目。", "", "二段落目。"], "items": []},
+                           {"heading": "", "body": [], "items": []}])
             drafts.publish(draft["id"])
             post = posts_in(root)[0]
             self.assertEqual(post["category"], "試合情報")
             self.assertTrue(post["title"].endswith("三ツ沢で会いましょう"))
-            self.assertEqual(post["body"], ["人が書いた一段落目。", "二段落目。"])
+            self.assertEqual(post["lead"], "人が書いた導入")
+            self.assertEqual(post["points"], ["わかること"])
+            # 空の章と空の段落は捨てる。
+            self.assertEqual(post["sections"], [{"heading": "見出し", "body": ["人が書いた一段落目。", "二段落目。"], "items": []}])
+            page = (root / "blog" / (post["id"] + ".html")).read_text(encoding="utf-8")
+            self.assertIn("人が書いた導入", page)
+            self.assertIn('id="s1"', page)                           # 見出しに目次用の番号が付く
+            # トップページのブログ欄とブログ一覧にも載る。
+            self.assertIn("三ツ沢で会いましょう", (root / "index.html").read_text(encoding="utf-8"))
+            self.assertIn("三ツ沢で会いましょう", (root / "blog" / "index.html").read_text(encoding="utf-8"))
+
+    def test_saving_a_legacy_draft_converts_it_to_sections(self):
+        # 旧形式（body だけ）の下書きを保存すると新形式になり、body は残さない。
+        with sandbox(article=None) as (root, _):
+            draft = drafts.create_for("2026-11-29")
+            self.assertIn("body", drafts.get(draft["id"]))
+            self.assertTrue(drafts.is_short_fallback(drafts.get(draft["id"])))
+            drafts.update(draft["id"], "観戦ガイド", "見出し", "要約", "", [],
+                          [{"heading": "", "body": ["段落"], "items": []}])
+            saved = drafts.get(draft["id"])
+            self.assertNotIn("body", saved)
+            self.assertEqual(saved["sections"], [{"heading": "", "body": ["段落"], "items": []}])
 
     def test_the_photo_goes_public_only_when_published(self):
         with sandbox() as (root, export):
@@ -155,7 +190,8 @@ class PublishTest(unittest.TestCase):
             self.assertFalse((root / "assets").exists())            # 下書きの写真は公開側に無い
             self.assertFalse((root / "data" / "photos.json").exists())
             drafts.update(draft["id"], "観戦ガイド", LLM_ARTICLE["title"], LLM_ARTICLE["summary"],
-                          LLM_ARTICLE["body"], alt="三ツ沢のゴール裏", credit="撮影: 編集部")
+                          LLM_ARTICLE["lead"], LLM_ARTICLE["points"], LLM_ARTICLE["sections"],
+                          alt="三ツ沢のゴール裏", credit="撮影: 編集部")
             drafts.publish(draft["id"])
             hero = posts_in(root)[0]["hero"]
             self.assertEqual(hero["alt"], "三ツ沢のゴール裏")
@@ -195,6 +231,33 @@ class BuildTest(unittest.TestCase):
         with sandbox(posts=[]) as (root, _):
             publisher.load_daily_blog().build()
             self.assertIn("Disallow: /admin/", (root / "robots.txt").read_text(encoding="utf-8"))
+
+    def test_the_blog_index_survives_the_stale_page_cleanup(self):
+        # build() は posts.json に無い記事ページを消す。ブログ一覧（index.html）まで消さない。
+        with sandbox(posts=[]) as (root, _):
+            publisher.load_daily_blog().build()
+            publisher.load_daily_blog().build()
+            self.assertTrue((root / "blog" / "index.html").exists())
+
+    def test_an_article_cannot_take_the_blog_index_name(self):
+        post = {"id": "index", "date": "2026-11-29", "category": "観戦ガイド", "title": "t", "summary": "s",
+                "body": ["b"]}
+        with sandbox(posts=[post]) as (root, _):
+            with self.assertRaises(ValueError):
+                publisher.load_daily_blog().build()
+
+    def test_the_top_page_gets_the_shared_header_footer_and_latest_posts(self):
+        post = {"id": "2026-11-28-daily-football", "date": "2026-11-28", "category": "横浜の街",
+                "title": "2026年11月28日のYSCC観戦ノート｜横浜の週末", "summary": "要約", "body": ["本文"]}
+        with sandbox(posts=[post]) as (root, _):
+            publisher.load_daily_blog().build()
+            top = (root / "index.html").read_text(encoding="utf-8")
+            self.assertIn('class="site-header"', top)
+            self.assertIn('class="site-footer"', top)
+            self.assertIn("横浜の週末", top)
+            self.assertNotIn("YSCC観戦ノート｜", top)        # 日付の前置きは日付表示と重複するので出さない
+            publisher.load_daily_blog().build()               # 2回目でも目印が残っていて差し替えられる
+            self.assertEqual(top, (root / "index.html").read_text(encoding="utf-8"))
 
     def test_build_writes_inside_the_sandbox_only(self):
         # load_daily_blog() が config のパスに向いていないと、本物の data/ と blog/ を書き換える。
@@ -293,13 +356,19 @@ class PublishButtonTest(AdminWebCase):
         self.assertIn("プレビュー（未公開）", preview)
         self.assertEqual(posts_in(self.root), [])
 
+        html = page.get_data(as_text=True)
+        self.assertIn('name="heading6"', html)                   # 章の入力欄は6つ
         self.client.post(f"/admin/drafts/{draft['id']}", data={
-            "csrf": csrf_of(page.get_data(as_text=True)), "action": "publish",
+            "csrf": csrf_of(html), "action": "publish",
             "category": "観戦ガイド", "headline": "編集した見出し", "summary": "編集した要約",
-            "body": "一段落目。\r\n\r\n二段落目。"})
+            "lead": "導入", "point1": "わかること", "point2": "", "point3": "",
+            "heading1": "見出し", "body1": "一段落目。\r\n\r\n二段落目。", "items1": "持ち物\r\n\r\n時間",
+            "heading2": "", "body2": "", "items2": ""})
         post = posts_in(self.root)[0]
         self.assertTrue(post["title"].endswith("編集した見出し"))
-        self.assertEqual(post["body"], ["一段落目。", "二段落目。"])
+        self.assertEqual(post["sections"], [{"heading": "見出し", "body": ["一段落目。", "二段落目。"],
+                                             "items": ["持ち物", "時間"]}])
+        self.assertEqual(post["points"], ["わかること"])
 
         self.client.post(f"/admin/posts/{post['id']}/unpublish", data={"csrf": self.token()})
         self.assertEqual(posts_in(self.root), [])
@@ -310,9 +379,20 @@ class PublishButtonTest(AdminWebCase):
         draft = drafts.create_for("2026-11-29")
         self.client.post(f"/admin/drafts/{draft['id']}", data={
             "csrf": self.token(), "action": "save", "category": "観戦ガイド",
-            "headline": "見出し", "summary": "要約", "body": "本文"})
+            "headline": "見出し", "summary": "要約", "lead": "導入", "heading1": "", "body1": "本文"})
         self.assertEqual(posts_in(self.root), [])
         self.assertEqual(drafts.get(draft["id"])["headline"], "見出し")
+
+    def test_the_help_page_needs_a_login(self):
+        self.assertEqual(self.client.get("/admin/help").status_code, 302)
+        self.login()
+        self.assertIn("管理画面の使い方", self.client.get("/admin/help").get_data(as_text=True))
+
+    def test_scripts_are_limited_to_this_site(self):
+        policy = self.client.get("/admin/login").headers["Content-Security-Policy"]
+        self.assertIn("script-src 'self'", policy)
+        self.assertNotIn("unsafe-inline' https://fonts.googleapis.com; script", policy)
+        self.assertNotIn("script-src 'self' 'unsafe", policy)
 
 
 if __name__ == "__main__":

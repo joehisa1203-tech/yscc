@@ -1,0 +1,47 @@
+{% extends "base.html" %}{% block title %}使い方{% endblock %}
+{% block content %}
+<header class="adm-head"><div><p class="adm-eyebrow">使い方</p><h1>管理画面の使い方</h1>
+<p class="adm-help">はじめての方は、上から順に読んでください。5分ほどで読めます。</p></div></header>
+
+<section class="adm-card"><div class="adm-card-head"><h2>1日の流れ</h2></div>
+<ol class="adm-flow">
+<li><b>毎朝、下書きが届く</b><span>AIがその日の記事を書き、Google Drive の写真を1枚付けて下書きにします。まだサイトには出ていません。</span></li>
+<li><b>ホームの「確認して公開する」を押す</b><span>下書きの画面が開きます。</span></li>
+<li><b>内容を読んで直す</b><span>事実と違うこと、クラブに確認していないことが書かれていないかを見ます。直したら「保存する」。</span></li>
+<li><b>プレビューで見た目を確認する</b><span>公開したときと同じ見た目で、別のタブに表示されます。</span></li>
+<li><b>「保存して公開する」を押す</b><span>すぐにサイトに掲載されます。押さなければ、日が過ぎても公開されません。</span></li>
+</ol></section>
+
+<section class="adm-card"><div class="adm-card-head"><h2>記事の組み立て</h2></div>
+<dl class="adm-defs">
+<dt>タイトル</dt><dd>記事の大見出し。18〜36文字が目安。</dd>
+<dt>要約</dt><dd>一覧やSNSに出る短い説明。60〜100文字が目安。</dd>
+<dt>カテゴリー</dt><dd>{{ categories|join('・') }}。ブログ一覧の絞り込みに使われます。</dd>
+<dt>導入文</dt><dd>本文の最初の文章。誰に向けた、何が分かる記事かを書きます。</dd>
+<dt>この記事でわかること</dt><dd>本文の前に出る3つの箇条書き。</dd>
+<dt>章</dt><dd>見出し・本文・チェックリスト（任意）の組。最大6章。空の章は公開されません。目次は見出しから自動で作られます。</dd>
+<dt>写真</dt><dd>記事の上に表示されます。差し替え・取り外しができます。写真の説明（代替テキスト）も直してください。</dd>
+</dl></section>
+
+<section class="adm-card"><div class="adm-card-head"><h2>公開できない内容</h2>
+<p class="adm-help">次のような表現があると「要修正」になり、公開ボタンを押しても公開されません。人が書いた場合も同じです。</p></div>
+<ul class="adm-list">
+<li>試合の結果・スコア・順位（例: 2-1で勝利）</li>
+<li>観客数・料金・チケットの残り（例: 3,000人、1,000円、完売）</li>
+<li>選手・監督・関係者のコメント（例: 〜と語った）</li>
+<li>スクールなどの募集条件（例: 募集中、定員）</li>
+<li>フットサルの話題（このサイトは11人制サッカーの観戦ガイドです）</li>
+<li>クラブ名の誤記。正しくは「Y.S.C.C.横浜」（クラブ全体は「Y.S.C.C.」）。「YSC」「YSCC横浜」は不可</li>
+</ul>
+<p class="adm-help">料金や日程は変わるため、記事には書かず「公式サイトで確認してください」と案内します。</p></section>
+
+<section class="adm-card"><div class="adm-card-head"><h2>写真のルール</h2></div>
+<ul class="adm-list">
+<li>共有ドライブ「Y.S.C.C._BLOG」に入れた写真から選べます。権利を確認した写真だけを入れてください。</li>
+<li>顔がはっきり写った観客や、他クラブのロゴ・横断幕が大きく写った写真は避けてください。</li>
+<li>iPhoneのHEIC形式は読めないことがあります。JPEGかPNGで入れてください。</li>
+</ul></section>
+
+<section class="adm-card"><div class="adm-card-head"><h2>公開した記事を取り下げる</h2></div>
+<p class="adm-help">ホームの「公開中の記事」で「非公開にする」を押します。記事は下書きに戻り、直してから公開し直せます。</p></section>
+{% endblock %}
