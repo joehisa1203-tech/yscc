@@ -57,7 +57,7 @@ button{font:inherit;color:inherit}
 .mobile-nav a{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line);font-size:16px;font-weight:500}
 
 /* ---- トップの一言 ---- */
-.intro-strip{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px;padding-top:18px;padding-bottom:18px;border-bottom:1px solid var(--line);font-size:13px}
+.intro-strip{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px;padding-top:18px;padding-bottom:18px;font-size:13px}
 .intro-strip .latin{color:var(--ink-3)}
 
 /* ---- 段の見出し ---- */
@@ -83,7 +83,7 @@ button{font:inherit;color:inherit}
 .logo-3d{position:relative;display:grid;place-items:center;width:100%;height:100%;perspective:110cqi}
 .logo-3d::before{content:"";position:absolute;left:50%;top:55%;bottom:14%;width:3cqi;transform:translateX(-50%);
   background:linear-gradient(90deg,var(--line),var(--white) 35%,var(--white) 55%,var(--mist) 80%,var(--line));
-  border:max(1px,.35cqi) solid var(--ink)}
+  border:max(1px,.5cqi) solid var(--ink-2)}
 .logo-3d-body{position:relative;display:grid;transform-style:preserve-3d;font:400 15cqi/1 var(--logo);letter-spacing:.02em;
   animation:logo-3d-spin 8s linear infinite;will-change:transform}
 .logo-3d-side{grid-area:1/1;display:grid;transform-style:preserve-3d}
