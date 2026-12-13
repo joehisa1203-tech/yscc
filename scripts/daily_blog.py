@@ -406,7 +406,6 @@ def build_index(posts: list[dict]) -> None:
     text = fill(text, "header", header("./", posts=posts))
     text = fill(text, "footer", footer("./", posts))
     text = fill(text, "journal", journal_block(posts))
-    text = fill(text, "updated", escape(display_date(posts[0]["date"])) if posts else "")
     path.write_text(text, encoding="utf-8")
 
 

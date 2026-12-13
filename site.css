@@ -56,9 +56,6 @@ button{font:inherit;color:inherit}
 .mobile-nav{border-top:1px solid var(--line);padding:4px var(--gutter) 24px}
 .mobile-nav a{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line);font-size:16px;font-weight:500}
 
-/* ---- トップの一言 ---- */
-.intro-strip{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px;padding-top:18px;padding-bottom:18px;font-size:13px}
-.intro-strip .latin{color:var(--ink-3)}
 
 /* ---- 段の見出し ---- */
 .section-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding-top:48px;padding-bottom:24px}
@@ -189,7 +186,6 @@ button{font:inherit;color:inherit}
   .header-top{height:64px}
   .brand{font-size:30px}
   .header-end .ticket{font-size:10px}
-  .intro-strip{flex-direction:column;gap:2px;font-size:12px}
   .section-bar{padding-top:32px}
   .section-bar h2{font-size:17px}
   .story-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 12px}

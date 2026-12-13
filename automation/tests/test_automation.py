@@ -229,6 +229,13 @@ class ArticlePageTest(unittest.TestCase):
         self.assertIn('class="story has-media"', index)
         self.assertIn('src="../assets/photos/x.jpg"', index)
 
+    def test_the_top_page_goes_straight_from_the_header_to_the_posts(self):
+        # ヘッダーのすぐ下が新着記事。キャッチコピー・紹介文・更新日の一言を戻さない（利用者の指定 2026-12-14）。
+        top = (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8")
+        between = top.split("<!-- /build:header -->")[1].split("<!-- build:journal -->")[0]
+        for removed in ("intro-strip", "build:updated", "週末は、横浜でサッカーを。</p>", "独立ファンメディア ·"):
+            self.assertNotIn(removed, between)
+
     def test_the_menu_hides_categories_without_posts(self):
         # 記事の無いカテゴリーはヘッダーにもフッターにも出さない（開くと空の一覧になる。利用者の指定 2026-12-14）。
         daily_blog = publisher.load_daily_blog()

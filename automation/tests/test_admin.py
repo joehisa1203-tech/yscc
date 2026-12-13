@@ -35,9 +35,8 @@ LLM_ARTICLE = {
                   "items": ["持ち物A", "持ち物B"] if n == 1 else []} for n in range(1, 5)],
     "audience": "はじめてスタジアムへ行く、横浜・神奈川に住む社会人",
 }
-# build() はトップページの目印の間にヘッダー・更新日・記事欄・フッターを差し込む。
+# build() はトップページの目印の間にヘッダー・記事欄・フッターを差し込む。
 INDEX_HTML = ("<html><!-- build:header --><!-- /build:header --><main>top"
-              "<p><!-- build:updated --><!-- /build:updated --></p>"
               "<!-- build:journal --><!-- /build:journal --></main>"
               "<!-- build:footer --><!-- /build:footer --></html>")
 
@@ -314,7 +313,6 @@ class BuildTest(unittest.TestCase):
         self.assertIn('class="story-grid"', journal)           # ヘッダーのすぐ下から記事の格子
         self.assertNotIn('class="hero', top)                   # 見出し写真を置かない（利用者の判断）
         self.assertNotIn("No.0", journal)                      # 一覧はタイトルと日付だけ（番号は記事ページに）
-        self.assertIn("<!-- build:updated -->2026.11.28<!-- /build:updated -->", top)
 
     def test_the_site_does_not_carry_a_fixture_list(self):
         # 日々更新するのはブログだけ。日程は公開後に古くなるので載せない（利用者の判断。docs/design.md「経緯」）。
