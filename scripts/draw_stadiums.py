@@ -2,7 +2,7 @@
 
     python3 scripts/draw_stadiums.py   → assets/images/stadium-hodogaya.svg / stadium-mitsuzawa.svg / stadium-ysbase.svg
 
-立体（ピッチ・スタンド・屋根・照明塔・ネット）を3Dの座標で組み、斜め上から見た図に投影して
+立体（ピッチ・スタンド・屋根・建屋・ネット）を3Dの座標で組み、斜め上から見た図に投影して
 遠いものから順に塗る（画家のアルゴリズム）。手で SVG を直さず、ここを直して描き直す。
 形は利用者が渡した実際の写真（2026-12-14）に合わせた。docs/design.md「はじめての方へ」。
 """
@@ -148,7 +148,7 @@ class Frame:
         return (-(f + v), c + u, z)                 # 左（-x）
 
 
-def rake(scene, items, fr, L, D, zf, zb, rows=10, aisles=6, base=0.0, u0=None):
+def rake(scene, items, fr, L, D, zf, zb, rows=10, aisles=6, base=0.0, u0=None, fills=None):
     """段のついた観客席（前の縁が低く、後ろが高い）。斜面に座席の列と通路の線を描く。"""
     a = -L / 2 if u0 is None else u0
     b = a + L
@@ -169,7 +169,7 @@ def rake(scene, items, fr, L, D, zf, zb, rows=10, aisles=6, base=0.0, u0=None):
     for j in range(1, aisles):
         u = a + L * j / aisles
         deco.append(([P(u, 0, zf), P(u, D, zb)], 1.6))
-    solid(scene, items, faces, {0: deco})
+    solid(scene, items, faces, {0: deco}, fills)
 
 
 def pitch(scene, band=None):
@@ -193,23 +193,6 @@ def pitch(scene, band=None):
         M([(x, -20.16), (x - 16.5 * s, -20.16), (x - 16.5 * s, 20.16), (x, 20.16)])
         it = scene.obj((x + s, 0, 0))
         tube(scene, it, [(x, -3.66, 0), (x, -3.66, 2.44), (x, 3.66, 2.44), (x, 3.66, 0)], 2.6)
-
-
-def floodlight(scene, x, y, h, toward=(0, 0)):
-    """三ツ沢の照明塔: 細い塔の上に、ピッチへ向いた四角い照明（格子は縦横2本ずつ）。"""
-    it = scene.obj((x, y, 0))
-    box(scene, it, x - 0.7, x + 0.7, y - 0.7, y + 0.7, 0, h, sw=1.8)
-    ax, ay = toward[0] - x, toward[1] - y
-    m = math.hypot(ax, ay)
-    px, py, ux, uy = -ay / m, ax / m, ax / m, ay / m
-    w, hh, dd = 4.2, 5.2, 1.4
-    c = lambda a, b, d=0: (x + px * a + ux * d, y + py * a + uy * d, h + b)
-    grid = lambda d: [([c(-w + 2 * w * i / 3, 0, d), c(-w + 2 * w * i / 3, hh, d)], 0.9) for i in (1, 2)] + \
-                     [([c(-w, hh * i / 3, d), c(w, hh * i / 3, d)], 0.9) for i in (1, 2)]
-    faces = [[c(-w, 0, dd), c(w, 0, dd), c(w, hh, dd), c(-w, hh, dd)], [c(-w, 0), c(w, 0), c(w, hh), c(-w, hh)],
-             [c(-w, hh), c(w, hh), c(w, hh, dd), c(-w, hh, dd)], [c(-w, 0), c(w, 0), c(w, 0, dd), c(-w, 0, dd)],
-             [c(-w, 0), c(-w, hh), c(-w, hh, dd), c(-w, 0, dd)], [c(w, 0), c(w, hh), c(w, hh, dd), c(w, 0, dd)]]
-    solid(scene, it, faces, {0: grid(dd), 1: grid(0)}, {0: WHITE, 1: WHITE}, sw=2.0)
 
 
 def windows(fr, a, b, v, z0, z1, n, gap=0.35):
@@ -242,26 +225,26 @@ def hodogaya():
 
 # ---------------------------------------------------------------- 三ツ沢
 def mitsuzawa():
-    """特徴: ピッチを四方のスタンドが囲む。メインスタンドの後ろ寄りに、座席から生えた記者席（横長のガラス窓）と
-    その上の屋根。四隅に照明塔。ピッチの外周。記者席は地面からの箱にしない（客席の中で浮く。利用者の指摘 2026-12-14）。"""
+    """特徴: ピッチを四方のスタンドが囲む。メインスタンドは2層（間に白い帯）で屋根は無く、中央の白い建屋が
+    上の層を貫いてスタンドより高く立つ（正面に記者席の横長の窓、屋上に小さな塔屋）。ピッチの外周。
+    利用者が渡した写真（2026-12-14）に合わせた。照明塔は描かない（利用者の指定）。"""
     s = Scene(azimuth=24, elevation=38)
     pitch(s, band=(58, 41))
     it = s.obj((0, 52, 0))
-    rake(s, it, Frame("N", 41), 104, 16, 1.2, 12, rows=5, aisles=5)
-    z0 = 1.2 + (12 - 1.2) * (50 - 41) / 16   # 記者席の前の縁が載る座席の高さ
-    glass = [("poly", [(-20, 50, z0 + 2.2), (20, 50, z0 + 2.2), (20, 50, z0 + 5.4), (-20, 50, z0 + 5.4)], INK, 1.0)]
-    glass += [([(x, 50, z0 + 2.2), (x, 50, z0 + 5.4)], 0.8, WHITE) for x in range(-16, 17, 4)]   # 窓の桟
-    box(s, it, -22, 22, 50, 58, z0, z0 + 7, deco={1: glass}, fills={1: WHITE})
-    box(s, it, -30, 30, 46, 59, z0 + 7.6, z0 + 8.4, sw=2.2)                      # 屋根（前へ張り出す）
-    for x in (-28, 28):                                                          # 屋根を支える柱
-        box(s, it, x - 0.5, x + 0.5, 57, 58, 12, z0 + 7.6, sw=1.4)
+    rake(s, it, Frame("N", 41), 104, 9, 1.2, 6.5, rows=3, aisles=6)                         # 下の層
+    rake(s, it, Frame("N", 50), 104, 10, 8.4, 14, rows=3, aisles=6, base=6.5, fills={1: WHITE})   # 上の層（前の白い帯）
+    fr = Frame("N", 52)
+    front = [("poly", [fr(-11, 0, 10.6), fr(11, 0, 10.6), fr(11, 0, 13.4), fr(-11, 0, 13.4)], INK, 1.0)]   # 記者席の窓
+    front += [([fr(u, 0, 10.6), fr(u, 0, 13.4)], 0.8, WHITE) for u in range(-8, 9, 4)]
+    front += [([fr(-13, 0, 15.6), fr(13, 0, 15.6)], 0.9)]                                    # 上の階との境
+    box(s, it, -13, 13, 52, 61, 6.5, 18.5, deco={1: front}, fills={1: WHITE})
+    box(s, it, -7, 5, 55, 60, 18.5, 20.6, fills={1: WHITE}, sw=2.0)                          # 屋上の塔屋
+    line(s, it, [(8, 58, 18.5), (8, 58, 23)], 1.2)                                           # アンテナ
     it = s.obj((0, -50, 0))
     rake(s, it, Frame("S", 41), 104, 12, 1.2, 8.5, rows=4, aisles=5)
     for side in ("E", "W"):
         it = s.obj((65 if side == "E" else -65, 0, 0))
         rake(s, it, Frame(side, 58), 72, 13, 1.2, 9, rows=4, aisles=4)
-    for x, y in ((-76, 60), (76, 60), (-76, -56), (76, -56)):
-        floodlight(s, x, y, 38, toward=(0, 0))
     return s.svg(title="ニッパツ三ツ沢球技場の線画")
 
 
