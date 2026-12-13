@@ -244,8 +244,14 @@ class ArticlePageTest(unittest.TestCase):
         for part in ('class="guide-frame"', 'class="guide-top"', 'class="panel panel-lead"', 'class="panel-stack"',
                      'class="panel guide-faq"'):
             self.assertIn(part, guide)
+        self.assertNotIn("panel-label", guide)    # 面の見出しの上に英語のラベルを付けない（利用者の指定）
+        for art in ("stadium-hodogaya.svg", "stadium-mitsuzawa.svg"):   # 各会場の上にスタジアムの線画
+            self.assertIn(f'<figure class="venue-art"><img src="./assets/images/{art}"', guide)
+            self.assertTrue((Path(__file__).resolve().parents[2] / "assets" / "images" / art).exists())
         css = (Path(__file__).resolve().parents[2] / "site.css").read_text(encoding="utf-8")
         self.assertIn(".guide-frame{max-width:var(--grid)", css)
+        self.assertIn(".panel-title{font-size:18px;font-weight:700", css)   # 段の見出しと同じ大きさ
+        self.assertIn(".section-bar h2{font-size:18px;font-weight:700", css)
         self.assertIn("max-width:var(--grid);margin-inline:auto}", css.split(".story-grid{")[1].split("}")[0] + "}")
 
     def test_css_and_js_urls_change_when_the_files_change(self):

@@ -107,16 +107,15 @@ button{font:inherit;color:inherit}
 .panel-stack{display:grid;grid-template-rows:auto 1fr}
 .panel-stack>.panel{padding-right:0}
 .panel-stack>.panel+.panel{border-top:1px solid var(--ink)}
-.panel-label{color:var(--ink-3)}
-.panel-title{margin-top:6px;font-size:22px;font-weight:500;line-height:1.45;letter-spacing:.04em}
-.guide-photo,.panel-photo{margin-bottom:22px}
-.guide-photo img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.panel-title{font-size:18px;font-weight:700;line-height:1.5;letter-spacing:.06em}   /* 段の見出し「はじめての方へ」と同じ */
+.panel-photo{margin-bottom:22px}
 .panel-photo img{width:100%;aspect-ratio:3/2;object-fit:cover}
-.guide-photo figcaption{margin-top:8px;font-family:var(--latin);font-size:11px;color:var(--ink-3)}
-.guide-note,.panel p:not(.panel-label){margin-top:10px;font-size:13px;line-height:1.9;color:var(--ink-2)}
+.guide-note,.panel p{margin-top:10px;font-size:13px;line-height:1.9;color:var(--ink-2)}
 .panel>.link{margin-top:16px}
 .venues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-top:22px;border-top:1px solid var(--line)}
-.venue{padding-top:16px}
+.venue{padding-top:20px}
+.venue-art{margin-bottom:14px}
+.venue-art img{width:100%;height:auto}   /* scripts/draw_stadiums.py が描く線画（ロゴと同じ墨と白だけ） */
 .venue h4{font-size:14px;font-weight:500}
 .venue dl{display:grid;grid-template-columns:64px 1fr;gap:2px 12px;margin-top:8px;font-size:13px;line-height:1.8}
 .venue dt{color:var(--ink-3)}
@@ -194,7 +193,7 @@ button{font:inherit;color:inherit}
   .panel-stack{border-top:1px solid var(--ink)}
   .panel-stack>.panel{padding-left:0}
   .qa-list{grid-template-columns:minmax(0,1fr)}
-  .panel-title{font-size:20px}
+  .panel-title{font-size:17px}
   :root{--gutter:20px;--section:64px}
   .header-top{height:64px}
   .brand{font-size:26px}

@@ -46,6 +46,7 @@ GitHub Actions は検証専用で、記事を作らず push もしません。
 - `data/posts.json`: ブログの記事・出典・日付。
 - `blog/*.html`: SEOと共有に対応した独立記事ページ。
 - `scripts/daily_blog.py`: 記事ページ・sitemap・robotsの再構築（`build`）と手書き記事のローテーション（`TIPS`）。
+- `scripts/draw_stadiums.py`: トップ「はじめての方へ」のスタジアムの線画（`assets/images/stadium-*.svg`）を描き直す。
 - `automation/app/`: 下書き作成（AI執筆・Drive写真）・公開・書き出し・push・スケジューラ。
 - `automation/admin/`: 管理画面（ログイン・下書きの確認と公開・非公開化）。
 - `automation/tests/`: テスト。
