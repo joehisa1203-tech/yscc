@@ -10,7 +10,7 @@
 <a class="skip-link" href="#main">本文へ移動</a>
 {% if g.user %}
 <aside class="adm-side" aria-label="管理メニュー">
-<a class="adm-brand" href="{{ url_for('dashboard') }}"><span class="visually-hidden">HAMA</span><span class="logo" aria-hidden="true">HAMA</span><small>管理画面</small></a>
+<a class="adm-brand" href="{{ url_for('dashboard') }}"><img class="logo" src="/assets/images/hama-logo.png" alt="HAMA" width="942" height="240"><small>管理画面</small></a>
 <nav class="adm-nav">
 <a href="{{ url_for('dashboard') }}" {% if active == 'home' %}aria-current="page"{% endif %}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 4l7 5.5V17h-4.5v-4h-5v4H3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>ホーム</a>
 <a href="{{ url_for('dashboard') }}#drafts" {% if active == 'drafts' %}aria-current="page"{% endif %}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h7l3 3v11H5z M12 3v3h3 M7.5 10h5 M7.5 13h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>下書き</a>

@@ -40,7 +40,7 @@ GitHub Actions は検証専用で、記事を作らず push もしません。
 - `site.css`: 公開サイトのCSS（1枚）。規範は `docs/design.md`。
 - `app.js`: メニュー開閉、ブログのカテゴリー絞り込み（`?cat=`）。
 - `assets/images/`: サイト共通の画像（出典とライセンスは `docs/design.md`「画像」）。
-  ロゴ「HAMA」は画像ではなく書体（Bowlby One）と CSS の `.logo`。旧ロゴのボール `ball.svg` と `scripts/glyphs.py` は
+  ロゴは `hama-logo.png`（利用者が用意した画像）。旧ロゴのボール `ball.svg` と `scripts/glyphs.py` は
   使っていない（削除は利用者の合意待ち。`docs/status.md`）。
 - `data/matches.json`: 2026年11月13日に公式情報から確認したJFL日程。**2026-12-14 からサイトでは使っていない**（日程はサイトに載せない方針。削除は利用者の合意待ち。`docs/status.md`）。
 - `data/posts.json`: ブログの記事・出典・日付。

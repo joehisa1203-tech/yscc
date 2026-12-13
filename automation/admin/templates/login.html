@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}ログイン{% endblock %}
 {% block content %}
 <section class="adm-login">
-<p class="adm-login-brand"><span class="visually-hidden">HAMA</span><span class="logo" aria-hidden="true">HAMA</span><small>管理画面</small></p>
+<p class="adm-login-brand"><img class="logo" src="/assets/images/hama-logo.png" alt="HAMA" width="942" height="240"><small>管理画面</small></p>
 <h1>ログイン</h1>
 <p class="adm-help">ブログの下書きを確認・公開するための画面です。</p>
 {% if error %}<div class="adm-flash error" role="alert"><strong>ログインできません</strong><span>{{ error }}</span></div>{% endif %}

@@ -39,7 +39,11 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500"
 # 読み上げは visually-hidden の「HAMA」だけ（立体の影の文字を読ませない）。
 # このサイトで日々更新するのはブログだけ。試合日程は載せない（利用者の判断。docs/design.md「経緯」）。
 SITE_NAME = "HAMA"
-LOGO = f'<span class="visually-hidden">{SITE_NAME}</span><span class="logo" aria-hidden="true">{SITE_NAME}</span>'
+def logo(root: str) -> str:
+    """ロゴ。利用者が用意した画像（ボールのキーホルダーが付いた立体の HAMA。2026-12-14）。
+    背景は透明にしてあるので、白のヘッダーにも灰のフッターにも置ける。大きさは置き場所の font-size で決まる（site.css .logo）。"""
+    return (f'<img class="logo" src="{root}assets/images/hama-logo.png" alt="{SITE_NAME}" '
+            'width="942" height="240" decoding="async">')
 # 写真の無い記事の表紙。HAMA を表と裏に9枚ずつ重ねて厚みを作り、まるごと左へ回す（site.css「.logo-3d」）。
 # 裏は180度返した同じ重ねなので、裏から見ても鏡文字にならない。枚数を減らすと斜めで隙間が見える。
 # 飾りなので読み上げない。
@@ -152,7 +156,7 @@ def header(root: str, current: str = "", posts: list[dict] | None = None) -> str
         '<header class="site-header"><div class="bar header-top">'
         '<button class="menu-button" id="menu-button" type="button" aria-controls="mobile-nav" '
         'aria-expanded="false" aria-label="メニューを開く"><span></span><span></span></button>'
-        f'<a class="brand" href="{root}">{LOGO}</a>'
+        f'<a class="brand" href="{root}">{logo(root)}</a>'
         f'<div class="header-end">{ext_link(TICKET, "公式チケット", "ticket")}</div>'
         '</div>'
         f'<nav class="global-nav bar" aria-label="メインメニュー">{links}</nav>'
@@ -168,7 +172,7 @@ def footer(root: str, posts: list[dict] | None = None) -> str:
     return (
         '<footer class="site-footer">'
         '<div class="bar footer-grid">'
-        f'<div class="footer-about"><a class="footer-logo" href="{root}">{LOGO}</a>'
+        f'<div class="footer-about"><a class="footer-logo" href="{root}">{logo(root)}</a>'
         '<p class="footer-lede">JFL・Y.S.C.C.横浜のサッカーを応援する独立メディア。</p>'
         f'<p class="footer-note">※ {SITE_NAME}はY.S.C.C.横浜・JFLの公式サイトではありません。'
         '試合・料金・募集条件は必ず公式でご確認ください。</p></div>'

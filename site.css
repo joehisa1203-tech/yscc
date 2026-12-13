@@ -34,17 +34,16 @@ button{font:inherit;color:inherit}
 .link{display:inline-flex;align-items:center;font-size:13px;font-weight:500;border-bottom:1px solid currentColor;padding-bottom:1px}
 .link:hover{color:var(--ink-3)}
 
-/* ---- ロゴ（docs/design.md「ロゴ」）：Bowlby One。白い面・墨の輪郭・右下へ墨の立体 ---- */
-.logo{display:inline-block;font-family:var(--logo);font-weight:400;line-height:1;letter-spacing:.02em;color:var(--white);
-  -webkit-text-stroke:.05em var(--ink);paint-order:stroke fill;padding:0 .12em .12em 0;
-  text-shadow:0.01em 0.01em 0 var(--ink),0.02em 0.02em 0 var(--ink),0.03em 0.03em 0 var(--ink),0.04em 0.04em 0 var(--ink),0.05em 0.05em 0 var(--ink),0.06em 0.06em 0 var(--ink),0.07em 0.07em 0 var(--ink),0.08em 0.08em 0 var(--ink),0.09em 0.09em 0 var(--ink),0.10em 0.10em 0 var(--ink),0.11em 0.11em 0 var(--ink)}
+/* ---- ロゴ（docs/design.md「ロゴ」）：利用者が用意した画像 assets/images/hama-logo.png。
+   高さは置き場所の font-size の 1.3 倍（ヘッダー 52px・スマホ 34px・フッター 73px）。幅は画像の比率のまま ---- */
+.logo{display:block;height:1.3em;width:auto}
 
 /* ---- header（Cult Kits：中央にロゴ、2段目にメニュー） ---- */
 .site-header{background:var(--white)}
 .header-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px;height:84px}
 .brand{grid-column:2;font-size:40px;line-height:1}
 .header-end{grid-column:3;justify-self:end;display:flex;align-items:center;gap:16px}
-.header-end .ticket{display:inline-flex;align-items:center;font:500 11px/1 var(--latin);letter-spacing:.08em;text-transform:uppercase}
+.header-end .ticket{display:inline-flex;white-space:nowrap;align-items:center;font:500 11px/1 var(--latin);letter-spacing:.08em;text-transform:uppercase}
 .header-end .ticket:hover{text-decoration:underline;text-underline-offset:4px}
 .global-nav{display:flex;justify-content:center;flex-wrap:wrap;gap:0 32px;height:44px;align-items:center;font-size:13px;font-weight:500;letter-spacing:.06em}
 .global-nav a{padding:4px 0;border-bottom:1px solid transparent}
@@ -183,7 +182,7 @@ button{font:inherit;color:inherit}
 @media (max-width:760px){
   :root{--gutter:20px;--section:64px}
   .header-top{height:64px}
-  .brand{font-size:30px}
+  .brand{font-size:26px}
   .header-end .ticket{font-size:10px}
   .section-bar{padding-top:32px}
   .section-bar h2{font-size:17px}
