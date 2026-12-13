@@ -18,33 +18,17 @@
     });
   }
 
-  /* blog index filter */
-  var tabs = el("cat-tabs"), grid = el("post-grid"), count = el("post-count");
-  if (tabs && grid) {
-    var buttons = tabs.querySelectorAll("button");
-    function apply(cat) {
-      var visible = 0;
-      grid.querySelectorAll("li[data-cat]").forEach(function (li) {
-        var on = cat === "all" || li.getAttribute("data-cat") === cat;
-        li.hidden = !on;
-        if (on) visible++;
-      });
-      buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cat") === cat)); });
-      if (count) count.textContent = visible + "件の記事";
-      document.querySelectorAll(".global-nav a").forEach(function (a) {
-        var c = new URL(a.href, location.href).searchParams.get("cat");
-        var here = a.pathname === location.pathname && (c ? c === cat : cat === "all");
-        if (here) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-      });
-    }
-    buttons.forEach(function (b) {
-      b.addEventListener("click", function () {
-        var cat = b.getAttribute("data-cat");
-        apply(cat);
-        try { history.replaceState(null, "", cat === "all" ? location.pathname : "?cat=" + encodeURIComponent(cat)); } catch (e) {}
-      });
+  /* blog index: ヘッダーのメニューの ?cat= で絞り込む（一覧ページに切り替えの帯は置かない。docs/design.md） */
+  var grid = el("post-grid");
+  if (grid) {
+    var cat = new URLSearchParams(location.search).get("cat") || "all";
+    grid.querySelectorAll("li[data-cat]").forEach(function (li) {
+      li.hidden = !(cat === "all" || li.getAttribute("data-cat") === cat);
     });
-    var initial = new URLSearchParams(location.search).get("cat");
-    if (initial) apply(initial);
+    document.querySelectorAll(".global-nav a").forEach(function (a) {
+      var c = new URL(a.href, location.href).searchParams.get("cat");
+      var here = a.pathname === location.pathname && (c ? c === cat : cat === "all");
+      if (here) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
   }
 })();

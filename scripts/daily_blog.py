@@ -359,8 +359,6 @@ def page(post: dict, posts: list[dict] | None = None) -> str:
 def blog_index(posts: list[dict]) -> str:
     url = BASE + "blog/"
     description = "観戦のヒント、試合、アクセス、横浜とクラブのこと。Y.S.C.C.横浜をもっと楽しむためのオリジナル記事。"
-    tabs = '<button type="button" data-cat="all" aria-pressed="true">すべて</button>' + "".join(
-        f'<button type="button" data-cat="{escape(c)}" aria-pressed="false">{escape(c)}</button>' for c in CATEGORIES)
     nos = numbers(posts)
     items = "".join(f'<li data-cat="{escape(p.get("category", ""))}">{story_card(p, "../", nos[p["id"]], "h2")}</li>'
                     for p in posts) or '<li><p class="empty">公開中の記事はまだありません。</p></li>'
@@ -368,15 +366,7 @@ def blog_index(posts: list[dict]) -> str:
 <html lang="ja"><head>{head("すべての記事 | " + SITE_NAME, description, url, "../", '<meta property="og:type" content="website">')}
 </head><body>{header("../", "blog")}
 <main id="main">
-<header class="bar page-head">
-<ol class="breadcrumb"><li><a href="../">トップ</a></li><li>すべての記事</li></ol>
-<h1>すべての記事</h1>
-<p>{escape(description)}</p>
-</header>
-<div class="filter-bar"><div class="bar">
-<div class="cat-tabs" role="group" aria-label="カテゴリーで絞り込む" id="cat-tabs">{tabs}</div>
-<p class="post-count latin" id="post-count" aria-live="polite">{len(posts)}件の記事</p>
-</div></div>
+<h1 class="visually-hidden">すべての記事</h1>
 <section class="listing" aria-label="記事の一覧"><div class="bar">
 <ul class="story-grid" id="post-grid">{items}</ul>
 </div></section>

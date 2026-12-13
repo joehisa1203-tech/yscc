@@ -119,21 +119,8 @@ button{font:inherit;color:inherit}
 .footer-nav a:hover{text-decoration:underline;text-underline-offset:4px}
 .footer-base{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding-top:18px;padding-bottom:24px;border-top:1px solid var(--line);color:var(--ink-3)}
 
-/* ---- ブログ一覧 ---- */
-.page-head{padding-top:28px}
-.breadcrumb{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--ink-3)}
-.breadcrumb li+li::before{content:"/";margin-right:8px}
-.breadcrumb a:hover{color:var(--ink);text-decoration:underline}
-.page-head h1{margin-top:28px;font-size:26px;font-weight:700;letter-spacing:.06em}
-.page-head p{margin-top:8px;max-width:44em;font-size:13px;color:var(--ink-2)}
-.filter-bar{margin-top:28px}
-.filter-bar .bar{display:flex;align-items:center;justify-content:space-between;gap:24px}
-.cat-tabs{display:flex;flex-wrap:wrap;gap:0 28px}
-.cat-tabs button{min-height:48px;padding:0;border:0;border-bottom:1px solid transparent;margin-bottom:-1px;background:transparent;font:500 13px/1 var(--jp);letter-spacing:.06em;cursor:pointer;color:var(--ink-3)}
-.cat-tabs button:hover{color:var(--ink)}
-.cat-tabs button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--ink)}
-.post-count{flex-shrink:0;color:var(--ink-3)}
-.listing{padding-top:36px}
+/* ---- ブログ一覧：記事の格子だけ（見出し・パンくず・切り替えの帯は置かない） ---- */
+.listing{padding-top:48px}
 
 /* ---- article（MUNDIAL・Cult Kits：写真 → タイトル → 罫で挟んだメタ → 本文。右に「あわせて読む」の記事名だけ） ---- */
 .article-wrap{display:block;max-width:calc(1000px + var(--gutter) * 2);margin:0 auto;padding:40px var(--gutter) 0}
@@ -190,10 +177,6 @@ button{font:inherit;color:inherit}
   .story>h2,.story>h3{font-size:13px}
   .footer-grid{grid-template-columns:minmax(0,1fr);gap:32px;padding-top:40px}
   .footer-logo{font-size:44px}
-  .page-head h1{font-size:22px}
-  .filter-bar .bar{flex-direction:column;align-items:flex-start;gap:0;padding-bottom:10px}
-  .cat-tabs{flex-wrap:nowrap;overflow-x:auto;width:100%;gap:0 20px}
-  .cat-tabs button{flex-shrink:0}
   .article-wrap{padding-top:0}
   .article-hero{margin:0 calc(var(--gutter) * -1)}
   .article-layout{padding-top:28px}
