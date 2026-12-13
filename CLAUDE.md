@@ -37,7 +37,7 @@ GitHubへのpushは記録用（Renderは使っていない。`docs/status.md` �
 - **LLMが書いた本文は禁止表現チェックで捨てられる。人が管理画面で直した本文も同じ `BANNED` で
   公開を止める**（`writer.edit_problems`）。判定は `automation/app/writer.py` の
   `BANNED`。パターンを消すとテストが落ちる（`automation/tests/test_writer.py`）。
-  執筆は OpenAI（`gpt-4.1-mini`）。**事業者の呼び出しを2つ並べて持たない**（どちらが
+  執筆は OpenAI（`gpt-6.1-terra`。`max_tokens` ではなく `max_completion_tokens`）。**事業者の呼び出しを2つ並べて持たない**（どちらが
   使われているか分からなくなる）。戻すなら置き換える。
 - **架空の情報を書かない。** 試合結果、観客数、チケット残席、選手コメント、募集状況は生成しない。
   記事テンプレートは `scripts/daily_blog.py` の `TIPS`（`grep -n "^TIPS" scripts/daily_blog.py`）。

@@ -142,6 +142,11 @@ class GuardrailTest(unittest.TestCase):
     def test_the_prompt_names_a_reader_and_the_allowed_facts(self):
         prompt = writer.build_prompt("2026-12-13", [])
         self.assertIn("想定する読者", prompt)
+        # 検索キーワード（SEO。2026-12-14）を題材ごとに渡し、読者の疑問から章を組ませる。
+        self.assertIn("検索キーワード: " + writer.theme_for("2026-12-13")[2], prompt)
+        self.assertIn("reader_questions", writer.SYSTEM)
+        self.assertEqual(writer.SCHEMA["required"][0], "reader_questions")
+        self.assertTrue(all(len(t) == 3 and t[2] for t in writer.THEMES))
         self.assertIn("1986年", writer.SYSTEM)
         self.assertIn("本牧", writer.SYSTEM)
 
@@ -156,6 +161,11 @@ class WriteArticleTest(unittest.TestCase):
         sent = client.calls[0]
         self.assertEqual(sent["response_format"]["type"], "json_schema")
         self.assertTrue(sent["response_format"]["json_schema"]["strict"])
+        # gpt-6 系は max_tokens と temperature を受け付けない（400）。2026-12-14 に実APIで確認。
+        self.assertIn("max_completion_tokens", sent)
+        self.assertNotIn("max_tokens", sent)
+        self.assertNotIn("temperature", sent)
+        self.assertNotIn("reader_questions", article)       # 章を組むための下書きは残さない
         system, user = sent["messages"]
         self.assertIn("スコア", system["content"])        # prohibitions are sent
         self.assertIn("前の記事", user["content"])        # avoids repeats
