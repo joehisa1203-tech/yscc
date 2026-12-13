@@ -149,7 +149,10 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
         today = drafts.publisher.today_jst()
         today_post = next((p for p in posts if p.get("date") == today), None)
         today_draft = next((d for d in items if d["date"] == today), None)
-        return render_template("dashboard.html", drafts=items, posts=posts[:40], today=today,
+        # 一覧には公開サイトと同じタイトルを出す（旧記事の「2026年11月28日のYSCC観戦ノート｜」を外す）
+        title = drafts.publisher.load_daily_blog().display_title
+        shown = [dict(p, shown_title=title(p)) for p in posts[:40]]
+        return render_template("dashboard.html", drafts=items, posts=shown, today=today,
                                today_post=today_post, today_draft=today_draft,
                                post_count=len(posts), base=base_url(), active="home")
 

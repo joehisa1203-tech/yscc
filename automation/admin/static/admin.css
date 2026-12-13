@@ -28,7 +28,7 @@ body.adm{font-size:14px;line-height:1.8;letter-spacing:.02em}
 .adm-nav{display:flex;flex-direction:column;gap:2px}
 .adm .adm-nav a{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:var(--adm-radius);color:var(--ink-2);font-size:14px;font-weight:500;text-decoration:none}
 .adm .adm-nav a:hover{background:var(--adm-soft);color:var(--ink)}
-.adm .adm-nav a[aria-current="page"]{background:var(--adm-soft);color:var(--ink);box-shadow:inset 2px 0 0 var(--ink)}
+.adm .adm-nav a[aria-current="page"]{background:var(--adm-soft);color:var(--ink)}   /* 左に線を出さない（利用者の指定） */
 .adm-nav svg{width:18px;height:18px;flex-shrink:0}
 .adm-user{margin-top:auto;padding:16px 10px 0;border-top:1px solid var(--adm-line);font-size:12px;color:var(--ink-3);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .adm-user form{margin:0}
@@ -82,7 +82,6 @@ body.adm{font-size:14px;line-height:1.8;letter-spacing:.02em}
 .adm-rows>li{border-bottom:1px solid var(--adm-line)}
 .adm .adm-row{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:20px;align-items:center;padding:14px 8px;color:var(--ink);text-decoration:none}
 .adm a.adm-row:hover{background:var(--adm-soft)}
-.adm-row-static{grid-template-columns:minmax(0,1fr) auto}
 .adm-thumb{aspect-ratio:16/9;background:var(--adm-soft);border-radius:4px;display:grid;place-items:center;overflow:hidden;font-size:11px;color:var(--ink-3)}
 .adm-thumb img{width:100%;height:100%;object-fit:cover}
 .adm-row-main{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -90,6 +89,14 @@ body.adm{font-size:14px;line-height:1.8;letter-spacing:.02em}
 .adm-row strong{font-size:14px;font-weight:500;line-height:1.6}
 .adm-row-go{font-size:13px;font-weight:500;color:var(--ink-2);padding-right:8px}
 .adm a.adm-row:hover .adm-row-go{color:var(--ink)}
+/* 公開中の記事：日付・タイトル（下にカテゴリー）・「非公開にする」の3列。状態の印は付けない（段の見出しが「公開中」） */
+.adm-posts{list-style:none;border-top:1px solid var(--adm-line)}
+.adm-post{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:24px;align-items:center;padding:16px 8px;border-bottom:1px solid var(--adm-line)}
+.adm-post-date{font-size:13px;color:var(--ink-3)}
+.adm-post-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.adm .adm-post-title{font-size:14px;font-weight:500;line-height:1.6;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm .adm-post-title:hover{text-decoration:underline}
+.adm-post-cat{font-size:12px;color:var(--ink-3)}
 .adm-maint summary{cursor:pointer;font-weight:500}
 .adm-maint form{margin-top:12px}
 
@@ -195,7 +202,9 @@ body.adm{font-size:14px;line-height:1.8;letter-spacing:.02em}
   .adm-stats dd{margin:0;font-size:20px}
   .adm .adm-row{grid-template-columns:88px minmax(0,1fr);gap:12px}
   .adm-row-go{display:none}
-  .adm-row-static{grid-template-columns:1fr}
+  .adm-post{grid-template-columns:minmax(0,1fr) auto;gap:4px 16px}
+  .adm-post-date{grid-column:1 / -1}
+  .adm .adm-post-title{white-space:normal}
   .adm-defs{grid-template-columns:1fr}
   .adm-defs dt{border-bottom:0;padding-bottom:0}
 }

@@ -407,6 +407,23 @@ class LoginTest(AdminWebCase):
         self.assertEqual(response.headers["Cache-Control"], "no-store")
 
 
+class PublishedListTest(AdminWebCase):
+    def test_the_published_list_reads_like_the_site(self):
+        # 公開中の記事は日付・タイトル・「非公開にする」の行（.adm-post）。タイトルは公開サイトと同じで、旧記事の
+        # 日付の前置きを外す（利用者の指定 2026-12-14「見づらい」）。下書きの行（.adm-row）を流用すると列がずれる。
+        from automation.app import drafts
+        drafts.save_posts([{"id": "2026-11-28-daily-football", "date": "2026-11-28", "category": "横浜の街",
+                            "title": "2026年11月28日のYSCC観戦ノート｜横浜の街で過ごす週末", "summary": "要約",
+                            "body": ["本文"]}])
+        self.login()
+        page = self.client.get("/admin/").get_data(as_text=True)
+        posts = page.split('id="posts"')[1].split("</section>")[0]
+        self.assertIn('<li class="adm-post">', posts)
+        self.assertIn(">横浜の街で過ごす週末</a>", posts)
+        self.assertNotIn("YSCC観戦ノート", posts)
+        self.assertNotIn("adm-row", posts)
+
+
 class PublishButtonTest(AdminWebCase):
     def test_draft_preview_publish_unpublish(self):
         self.login()

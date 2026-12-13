@@ -47,10 +47,11 @@
 <section class="adm-card" id="posts" aria-labelledby="posts-title">
 <div class="adm-card-head"><h2 id="posts-title">公開中の記事</h2>
 <p class="adm-help">新しい順に40本まで表示しています。「非公開にする」と下書きに戻り、直してから公開し直せます。</p></div>
-<ul class="adm-rows">
-{% for p in posts %}<li class="adm-row adm-row-static">
-<span class="adm-row-main"><span class="adm-row-meta"><span class="num">{{ p.date }}</span><span class="adm-state ok">公開中</span><span class="tag tag-jp">{{ p.category }}</span></span>
-<strong><a href="{{ base }}blog/{{ p.id }}.html" target="_blank" rel="noopener">{{ p.title }}</a></strong></span>
+<ul class="adm-posts">
+{% for p in posts %}<li class="adm-post">
+<span class="num adm-post-date">{{ p.date }}</span>
+<span class="adm-post-main"><a class="adm-post-title" href="{{ base }}blog/{{ p.id }}.html" target="_blank" rel="noopener">{{ p.shown_title }}</a>
+<span class="adm-post-cat">{{ p.category }}</span></span>
 <a class="btn btn-secondary btn-sm" href="{{ url_for('confirm_unpublish', post_id=p.id) }}">非公開にする</a>
 </li>{% endfor %}</ul>
 </section>
