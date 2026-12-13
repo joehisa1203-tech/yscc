@@ -107,7 +107,6 @@ body.adm{font-size:14px;line-height:1.8;letter-spacing:.02em}
 .adm input:not([type=radio]):not([type=hidden]),.adm select,.adm textarea{width:100%;font:inherit;font-size:15px;line-height:1.7;padding:9px 12px;border:1px solid var(--adm-line-strong);border-radius:var(--adm-radius);background:var(--white);color:var(--ink)}
 .adm textarea{resize:vertical;line-height:1.9}
 .adm input:focus,.adm textarea:focus,.adm select:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
-.adm-stack+.adm-stack{margin-top:8px}
 .adm-count{margin-left:8px;font-family:var(--latin);font-size:12px;font-weight:500;color:var(--ink-3);white-space:nowrap}
 .adm-count.is-out{color:var(--danger)}
 .adm-choices{display:flex;flex-wrap:wrap;gap:8px}
@@ -116,10 +115,6 @@ body.adm{font-size:14px;line-height:1.8;letter-spacing:.02em}
 .adm-choice span{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--adm-line-strong);border-radius:999px;font-size:13px;font-weight:500;background:var(--white)}
 .adm-choice input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--white)}
 .adm-choice input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
-.adm-section{border:1px solid var(--adm-line);border-radius:var(--adm-radius);padding:20px 24px 0;margin:0 0 16px}
-.adm-section legend{padding:0 8px;margin-left:-8px;font-size:13px;font-weight:700}
-.adm-section legend .num{color:var(--ink-3);margin-right:6px}
-.adm-section.is-empty{background:var(--adm-soft);border-style:dashed}
 .adm-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:16px}
 .adm-actions form{margin:0}
 .adm-wide{width:100%}
@@ -144,6 +139,57 @@ body.adm{font-size:14px;line-height:1.8;letter-spacing:.02em}
 .adm-checks .ok{color:var(--ok)}
 .adm-checks .ng{color:var(--danger)}.adm-checks .ng::before{width:10px;height:1.5px;border:0;background:currentColor;transform:none}
 .adm-checks .na{color:var(--ink-3)}.adm-checks .na::before{width:10px;height:1.5px;border:0;background:currentColor;transform:none}
+/* ---- 本文エディタ（ブロック型。editor.js）----
+   1枚の白い紙に、公開ページと同じ文字の大きさで書く。入力欄の枠は見せず、
+   フォーカス・ホバーしたブロックだけ左に「＋」「⋮⋮」を出す（Notion・note と同じ作法）。 */
+.adm-doc{background:var(--white);border:1px solid var(--adm-line);border-radius:var(--adm-radius);padding:40px 56px 32px 72px;margin-bottom:24px}
+.adm-doc-cats{border:0;padding:0;margin:0 0 28px}
+.adm-doc-field{margin-bottom:12px}
+.adm .adm-doc textarea,.adm .adm-doc input{border:0;border-radius:0;padding:0;box-shadow:none;background:transparent;resize:none;overflow:hidden}
+.adm .adm-doc textarea:focus,.adm .adm-doc input:focus{box-shadow:none}
+.adm .adm-doc-title{font-size:28px;font-weight:700;line-height:1.5;letter-spacing:.04em}
+.adm .adm-doc-summary{font-size:16px;line-height:2.05;color:var(--ink-2)}
+.adm-doc-hint{margin:2px 0 0;font-size:12px;color:var(--ink-3);opacity:0;transition:opacity .15s}
+.adm-doc-field:focus-within .adm-doc-hint,.adm-doc-field .adm-count.is-out{opacity:1}
+.adm-doc-field:has(.is-out) .adm-doc-hint{opacity:1}
+.adm-blocks{position:relative;margin-top:28px;padding-top:28px;border-top:1px solid var(--adm-line)}
+.adm-blk{position:relative;display:grid;grid-template-columns:56px minmax(0,1fr);margin-left:-56px;padding:2px 0}
+.adm-blk-gutter{display:flex;align-items:flex-start;justify-content:flex-end;gap:2px;padding:6px 6px 0 0;opacity:0;transition:opacity .1s}
+.adm-blk:hover .adm-blk-gutter,.adm-blk:focus-within .adm-blk-gutter{opacity:1}
+.adm-blk-btn{display:grid;place-items:center;width:22px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--ink-3);font:500 14px/1 var(--latin);cursor:pointer}
+.adm-blk-btn:hover{background:var(--adm-soft);color:var(--ink)}
+.adm-blk-btn:focus-visible{opacity:1}
+.adm-blk-handle{cursor:grab;letter-spacing:-.2em;font-size:12px}
+.adm .adm-blk-text{display:block;font-size:16px;line-height:2.05}
+.adm-blk-paragraph{margin-bottom:.6em}
+.adm .adm-blk-heading .adm-blk-text{font-size:19px;font-weight:500;line-height:1.6}
+.adm-blk-heading{margin-top:1.2em;margin-bottom:.4em}   /* margin の一括指定にしない（.adm-blk の左のずらしが消える） */
+.adm-blk-heading .adm-blk-gutter{padding-top:4px}
+.adm-blk-items{margin:0 0 .8em;padding-left:1.2em;list-style:disc}
+.adm-blk-items li{padding-left:.2em}
+.adm-blk-label{margin:0;font-size:13px;color:var(--ink-3)}
+.adm-blk-figure{margin:.4em 0 1.2em}
+.adm-blk-figure img{width:100%;height:auto;background:var(--adm-soft)}
+.adm-blk-pending{display:grid;place-items:center;aspect-ratio:3/2;background:var(--adm-soft);border-radius:4px;font-size:13px;color:var(--ink-3)}
+.adm-blk-pending.is-error{color:var(--danger);background:var(--adm-danger-soft)}
+.adm .adm-blk-alt,.adm .adm-blk-caption{display:block;margin-top:6px;font-size:13px;line-height:1.7}
+.adm .adm-blk-alt{color:var(--ink)}
+.adm .adm-blk-caption{font-size:12px;color:var(--ink-3)}
+.adm-blk-alt:placeholder-shown::placeholder{color:var(--danger)}
+.adm-blk.is-dragging{opacity:.4}
+.adm-blk.drop-before{box-shadow:inset 0 2px 0 var(--ink)}
+.adm-blk.drop-after{box-shadow:inset 0 -2px 0 var(--ink)}
+.adm-blk-add{display:block;width:100%;margin-top:12px;padding:10px 0;border:0;background:none;color:var(--ink-3);font:500 13px var(--jp);text-align:left;cursor:pointer}
+.adm-blk-add:hover{color:var(--ink)}
+.adm-blk-menu{position:absolute;z-index:20;display:flex;flex-direction:column;min-width:240px;padding:6px;background:var(--white);border:1px solid var(--adm-line-strong);border-radius:var(--adm-radius)}
+.adm-blk-menu-item{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:7px 10px;border:0;border-radius:4px;background:none;color:var(--ink);font:500 14px/1.5 var(--jp);text-align:left;cursor:pointer}
+.adm-blk-menu-item small{font-size:12px;font-weight:400;color:var(--ink-3)}
+.adm-blk-menu-item:hover,.adm-blk-menu-item:focus{outline:0;background:var(--adm-soft)}
+.adm-blk-menu-item.is-danger{color:var(--danger)}
+.adm-doc-tips{margin:20px 0 0;padding-top:16px;border-top:1px solid var(--adm-line);font-size:12px;line-height:1.9;color:var(--ink-3)}
+.adm-save-state{margin:0;font-size:12px;color:var(--ink-3)}
+.adm-save-state[data-state="dirty"],.adm-save-state[data-state="saving"]{color:var(--ink-2)}
+.adm-save-state[data-state="error"]{color:var(--danger)}
 .adm-photo{width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--adm-soft);border-radius:4px;margin-bottom:8px}
 .adm-photos{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
 .adm-photo-item{background:var(--white);border:1px solid var(--adm-line);border-radius:var(--adm-radius);overflow:hidden;display:flex;flex-direction:column}
@@ -196,6 +242,12 @@ body.adm{font-size:14px;line-height:1.8;letter-spacing:.02em}
   .adm-user span{display:none}
   .adm-main{padding:24px 16px 64px}
   .adm-card,.adm-today{padding:20px}
+  .adm-doc{padding:24px 16px 20px 40px}
+  .adm .adm-doc-title{font-size:22px}
+  .adm .adm-blk-text{font-size:15px}
+  .adm-blk{grid-template-columns:36px minmax(0,1fr);margin-left:-36px}
+  .adm-blk-gutter{opacity:1;flex-direction:column;align-items:flex-end;padding-right:4px}
+  .adm-blk-gutter .adm-blk-btn:first-child{display:none}
   .adm-stats{grid-template-columns:1fr}
   .adm-stats div{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px}
   .adm-stats div+div{border-left:0;border-top:1px solid var(--adm-line)}

@@ -12,53 +12,33 @@
 
 {% if fallback %}<div class="adm-flash warn" role="note"><strong>短い予備の記事です</strong><span>この日はAIが記事を書けなかったため、短い定型文が入っています。下の「AIで書き直す」を押すか、章を足して加筆してから公開してください。</span></div>{% endif %}
 
-<form id="draft-form" method="post" action="{{ url_for('save_draft', draft_id=d.id) }}" data-guard><input type="hidden" name="csrf" value="{{ csrf_token() }}"></form>
+<form id="draft-form" method="post" action="{{ url_for('save_draft', draft_id=d.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"></form>
 
 <div class="adm-editor">
 <div class="adm-editor-main">
 
-<section class="adm-card" aria-labelledby="basic-title">
-<div class="adm-card-head"><h2 id="basic-title">基本情報</h2></div>
-<fieldset class="adm-field"><legend>カテゴリー</legend>
+<section class="adm-doc" aria-label="記事">
+<fieldset class="adm-doc-cats"><legend class="visually-hidden">カテゴリー</legend>
 <div class="adm-choices">{% for c in categories %}<label class="adm-choice"><input type="radio" name="category" value="{{ c }}" form="draft-form" {% if c == d.category %}checked{% endif %}><span>{{ c }}</span></label>{% endfor %}</div>
-<p class="adm-help">ブログ一覧の絞り込みに使われます。試合の日程・会場の記事は「試合情報」。</p></fieldset>
-<div class="adm-field"><label for="headline">タイトル</label>
-{% if d.titlePrefix %}<p class="adm-help">公開時は前に「{{ d.titlePrefix }}」が付きます（以前の形式の記事）。</p>{% endif %}
-<input id="headline" name="headline" form="draft-form" value="{{ d.headline }}" maxlength="120" required data-count="18-36">
-<p class="adm-help">記事ページの大見出しと一覧に出ます。読むと何が分かるかを具体的に。<span class="adm-count" aria-live="polite"></span></p></div>
-<div class="adm-field"><label for="summary">要約</label>
-<textarea id="summary" name="summary" form="draft-form" rows="3" maxlength="300" required data-count="60-100">{{ d.summary }}</textarea>
-<p class="adm-help">一覧・検索結果・SNSで共有したときに表示されます。<span class="adm-count" aria-live="polite"></span></p></div>
-</section>
-
-<section class="adm-card" aria-labelledby="body-title">
-<div class="adm-card-head"><h2 id="body-title">本文</h2>
-<p class="adm-help">空欄の章は公開されません。章を増やしたいときは、空いている欄に見出しと本文を書いてください。</p></div>
-<div class="adm-field"><label for="lead">導入文</label>
-<textarea id="lead" name="lead" form="draft-form" rows="5" data-count="180-280">{{ d.lead or '' }}</textarea>
-<p class="adm-help">本文の最初に置く文章です。誰に向けた、何が分かる記事かを書きます。<span class="adm-count" aria-live="polite"></span></p></div>
-<fieldset class="adm-field"><legend>この記事でわかること（3つ）</legend>
-{% for p in points %}<input name="point{{ loop.index }}" form="draft-form" value="{{ p }}" maxlength="120" aria-label="わかること {{ loop.index }}" class="adm-stack">{% endfor %}
-<p class="adm-help">本文の前に箇条書きで表示されます。1つ20〜45文字が目安です。空欄は表示されません。</p></fieldset>
-
-{% for s in sections %}
-<fieldset class="adm-section{% if not s.heading and not s.body %} is-empty{% endif %}">
-<legend><span class="num">{{ '%02d' % loop.index }}</span>章</legend>
-<div class="adm-field"><label for="heading{{ loop.index }}">見出し</label>
-<input id="heading{{ loop.index }}" name="heading{{ loop.index }}" form="draft-form" value="{{ s.heading }}" maxlength="80"></div>
-<div class="adm-field"><label for="body{{ loop.index }}">本文</label>
-<textarea id="body{{ loop.index }}" name="body{{ loop.index }}" form="draft-form" rows="{{ 8 if s.body else 3 }}">{{ s.body|join('\n\n') }}</textarea>
-<p class="adm-help">段落と段落の間は1行あけてください。</p></div>
-<div class="adm-field"><label for="items{{ loop.index }}">チェックリスト（任意）</label>
-<textarea id="items{{ loop.index }}" name="items{{ loop.index }}" form="draft-form" rows="{{ 4 if s['items'] else 2 }}">{{ s['items']|join('\n') }}</textarea>
-<p class="adm-help">持ち物や手順など。1行に1項目。不要なら空のままで。</p></div>
 </fieldset>
-{% endfor %}
+{% if d.titlePrefix %}<p class="adm-help">公開時はタイトルの前に「{{ d.titlePrefix }}」が付きます（以前の形式の記事）。</p>{% endif %}
+<div class="adm-doc-field"><label class="visually-hidden" for="headline">タイトル</label>
+<textarea id="headline" class="adm-doc-title" name="headline" form="draft-form" rows="1" maxlength="120" required placeholder="タイトル" data-count="18-36" data-grow>{{ d.headline }}</textarea>
+<p class="adm-doc-hint">タイトル — 記事の大見出しと一覧に出ます。<span class="adm-count" aria-live="polite"></span></p></div>
+<div class="adm-doc-field"><label class="visually-hidden" for="summary">要約</label>
+<textarea id="summary" class="adm-doc-summary" name="summary" form="draft-form" rows="2" maxlength="300" required placeholder="要約" data-count="60-100" data-grow>{{ d.summary }}</textarea>
+<p class="adm-doc-hint">要約 — 一覧・検索結果・SNS と、記事ページの本文の最初に表示されます。<span class="adm-count" aria-live="polite"></span></p></div>
+
+<input type="hidden" name="blocks" form="draft-form" id="blocks-field" value="{{ d.blocks|default([])|tojson|forceescape }}">
+<script type="application/json" id="blocks-data">{{ blocks|tojson }}</script>
+<div class="adm-blocks" id="blocks" data-upload="{{ url_for('add_image', draft_id=d.id) }}" data-autosave="{{ url_for('autosave', draft_id=d.id) }}" aria-label="本文"></div>
+<noscript><p class="adm-empty">本文の編集には JavaScript が必要です。ブラウザの設定で有効にしてください。</p></noscript>
+<p class="adm-doc-tips">Enter で次の段落。空の行で「/」を押すと見出し・箇条書き・画像を選べます。画像はドラッグ＆ドロップや貼り付けでも入ります。<br>本文の画像は<strong>権利を確認したものだけ</strong>を使ってください（公開するまでサイトには出ません）。</p>
 </section>
 
 <section class="adm-card" aria-labelledby="photo-title">
-<div class="adm-card-head"><h2 id="photo-title">写真</h2>
-<p class="adm-help">記事の上に大きく表示されます（16:9に切り抜き）。権利を確認した写真だけを使ってください。</p></div>
+<div class="adm-card-head"><h2 id="photo-title">トップの写真</h2>
+<p class="adm-help">記事の上と一覧に大きく表示されます（16:9に切り抜き）。権利を確認した写真だけを使ってください。本文の途中に入れる画像は、上の本文の中で追加します。</p></div>
 {% if has_photo %}<img class="adm-photo" src="{{ url_for('draft_photo', draft_id=d.id) }}" alt="{{ d.photo.alt }}" width="1600" height="900">
 <p class="adm-help">Google Drive のファイル: {{ d.photo.driveName or '（記録なし）' }}</p>
 <div class="adm-field"><label for="alt">写真の説明（代替テキスト）</label>
@@ -76,7 +56,7 @@
 
 <section class="adm-card" aria-labelledby="ai-title">
 <div class="adm-card-head"><h2 id="ai-title">AIに書き直させる</h2>
-<p class="adm-help">タイトル・要約・本文をAIが書き直します（1分ほどかかります）。<strong>手で直した内容は消えます。</strong>写真はそのままです。</p></div>
+<p class="adm-help">タイトル・要約・本文をAIが書き直します（1分ほどかかります）。<strong>手で直した文章は消えます。</strong>トップの写真と本文の画像は残ります（本文の画像は記事の最後にまとめて移るので、置き直してください）。</p></div>
 <form method="post" action="{{ url_for('regenerate', draft_id=d.id) }}" data-confirm="手で直した内容は消えます。AIに書き直させますか？"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn btn-secondary btn-sm" type="submit">AIで書き直す</button></form>
 </section>
 </div>
@@ -84,19 +64,22 @@
 <aside class="adm-editor-side" aria-label="保存と公開">
 <div class="adm-panel">
 <h2>公開前のチェック</h2>
+<p class="adm-save-state" id="save-state" aria-live="polite">保存済み</p>
+<div id="check-result">
 {% if problems %}<p class="adm-check error"><strong>このままでは公開できません</strong></p>
 <ul class="adm-problems">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
 <p class="adm-help adm-small">架空の試合結果・観客数・料金・関係者のコメント、クラブ名の誤記（YSC など）は、人が書いても公開しない決まりです。直して「保存」を押すと再チェックします。</p>
 {% else %}<p class="adm-check ok"><strong>公開できます</strong></p>
 <p class="adm-help adm-small">禁止している表現は見つかりませんでした。内容の正しさは、公開前に必ず人の目で確かめてください。</p>{% endif %}
+</div>
 <ul class="adm-checks">
 <li class="{{ 'ok' if d.headline else 'ng' }}">タイトル</li>
 <li class="{{ 'ok' if d.summary else 'ng' }}">要約</li>
-<li class="{{ 'ok' if (d.sections or d.body) else 'ng' }}">本文</li>
-<li class="{{ 'ok' if has_photo else 'na' }}">写真{{ '' if has_photo else '（なし）' }}</li>
+<li class="{{ 'ok' if d.blocks else 'ng' }}">本文</li>
+<li class="{{ 'ok' if has_photo else 'na' }}">トップの写真{{ '' if has_photo else '（なし）' }}</li>
 </ul>
 <a class="btn btn-secondary adm-wide" href="{{ url_for('preview', draft_id=d.id) }}" target="_blank" rel="noopener">プレビュー（別タブ）</a>
-<p class="adm-help adm-small">プレビューは最後に保存した内容で表示されます。</p>
+<p class="adm-help adm-small">本文は書くたびに自動で保存されます（まだ公開はしません）。プレビューは保存した内容で表示されます。</p>
 <button class="btn btn-secondary adm-wide" type="submit" name="action" value="save" form="draft-form">保存する（公開しない）</button>
 <button class="btn btn-primary adm-wide" type="submit" name="action" value="publish" form="draft-form" data-confirm="この記事を公開します。すぐにサイトに表示されます。よろしいですか？">保存して公開する</button>
 <p class="adm-help adm-small">公開すると {{ base }} にすぐ掲載され、GitHubにも記録されます。公開後も「非公開にする」で取り下げられます。</p>
@@ -104,3 +87,4 @@
 </aside>
 </div>
 {% endblock %}
+{% block scripts %}<script defer src="{{ asset('editor.js') }}"></script>{% endblock %}

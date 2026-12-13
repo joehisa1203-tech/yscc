@@ -159,14 +159,13 @@ def status() -> str:
 
 
 def article_text(article: dict) -> list[str]:
-    """記事の文字をすべて並べる（禁止表現の検査と文字数に使う）。旧形式（body だけ）にも対応。"""
+    """LLM が書いた記事の文字をすべて並べる（禁止表現の検査と文字数に使う）。"""
     parts = [str(article.get("title", "")), str(article.get("summary", "")), str(article.get("lead", ""))]
     parts += [str(p) for p in article.get("points") or []]
     for section in article.get("sections") or []:
         parts.append(str(section.get("heading", "")))
         parts += [str(p) for p in section.get("body") or []]
         parts += [str(i) for i in section.get("items") or []]
-    parts += [str(p) for p in article.get("body") or []]
     return [p for p in parts if p.strip()]
 
 
@@ -233,6 +232,8 @@ def banned_problems(parts: list[str]) -> list[str]:
 def edit_problems(article: dict) -> list[str]:
     """管理画面で人が直した記事を公開してよいか。空なら公開できる。
 
+    article は {"category", "title", "summary", "texts"}。texts は本文ブロックの文字を並べたもの
+    （drafts.content() が daily_blog.block_texts で作る。画像の説明文と注記も入る）。
     段落の長さや題材の重なりは LLM の品質管理なので、人の編集には課さない。
     **禁止表現は人が書いても公開しない。** 架空の試合結果・観客数を載せないという
     方針は、書き手がAIでも人でも同じだから（docs/admin.md）。
@@ -242,7 +243,7 @@ def edit_problems(article: dict) -> list[str]:
         problems.append(f"カテゴリーが規定外: {article.get('category')!r}")
     title = str(article.get("title", "")).strip()
     summary = str(article.get("summary", "")).strip()
-    body = [p for p in article_text({**article, "title": "", "summary": ""}) if p.strip()]
+    body = [str(p) for p in article.get("texts") or [] if str(p).strip()]
     if not title:
         problems.append("タイトルが空です")
     if not summary:

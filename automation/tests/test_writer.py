@@ -209,24 +209,19 @@ class EditProblemsTest(unittest.TestCase):
     def test_a_short_human_edit_is_publishable(self):
         # 段落の長さはLLMの品質管理なので、人の編集には課さない。
         article = {"category": "試合情報", "title": "次のホーム戦", "summary": "三ツ沢へ行こう。",
-                   "body": ["短い段落でもよい。"]}
+                   "texts": ["短い段落でもよい。"]}
         self.assertEqual(writer.edit_problems(article), [])
 
     def test_a_human_cannot_publish_an_invented_scoreline_either(self):
         article = {"category": "観戦ガイド", "title": "快勝", "summary": "要約",
-                   "body": ["Y.S.C.C.は2-1で勝利した。"]}
+                   "texts": ["Y.S.C.C.は2-1で勝利した。"]}
         found = writer.edit_problems(article)
         self.assertTrue(any("スコア" in p for p in found))
         self.assertTrue(any("試合結果" in p for p in found))
 
-    def test_a_human_cannot_publish_a_scoreline_inside_a_section_either(self):
-        article = {"category": "観戦ガイド", "title": "見出し", "summary": "要約", "lead": "導入",
-                   "sections": [{"heading": "章", "body": ["Y.S.C.C.は2-1で勝利した。"], "items": []}]}
-        self.assertTrue(any("スコア" in p for p in writer.edit_problems(article)))
-
     def test_rejects_an_empty_body(self):
         self.assertTrue(writer.edit_problems({"category": "観戦ガイド", "title": "a",
-                                              "summary": "b", "body": ["  "]}))
+                                              "summary": "b", "texts": ["  "]}))
 
 
 class ExportSiteTest(unittest.TestCase):

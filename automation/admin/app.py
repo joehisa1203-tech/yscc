@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import secrets
 from datetime import timedelta
 from pathlib import Path
 from functools import wraps
 
-from flask import (Flask, Response, abort, flash, g, redirect, render_template, request,
+from flask import (Flask, Response, abort, flash, g, jsonify, redirect, render_template, request,
                    send_file, session, url_for)
 from markupsafe import escape
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -24,8 +25,6 @@ from . import auth
 
 PREFIX = "/admin"
 # 下書き画面に並べる章の入力欄の数。AIは4〜5章で書く。空の欄は保存時に捨てる。
-SECTION_SLOTS = 6
-POINT_SLOTS = 3
 
 
 def create_app(throttle: auth.Throttle | None = None) -> Flask:
@@ -40,7 +39,9 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
         SESSION_COOKIE_SECURE=config.ADMIN_COOKIE_SECURE,
         SESSION_COOKIE_SAMESITE="Strict",
         PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
-        MAX_CONTENT_LENGTH=256 * 1024,
+        # 本文の画像の受け取りに合わせる。ブラウザ側（editor.js）で長辺2000px・900KB以下に縮めてから送る。
+        # nginx の client_max_body_size（1m）と揃える。
+        MAX_CONTENT_LENGTH=1024 * 1024,
     )
     limiter = throttle or auth.Throttle()
 
@@ -67,7 +68,7 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
         response.headers["Cache-Control"] = "no-store"
         # JS は同じオリジンのファイルだけ（admin.js の文字数カウントと保存前の離脱確認、
-        # プレビュー内の app.js）。インラインのスクリプトは許さない。
+        # editor.js の本文エディタ、プレビュー内の app.js）。インラインのスクリプトは許さない。
         # 文字は公開サイトと同じ Google Fonts を読む（docs/design.md）。
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; "
@@ -207,42 +208,38 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
         except drafts.DraftError:
             abort(404)
 
+    def image_url(draft_id: str, key: str) -> str:
+        return url_for("draft_image", draft_id=draft_id, key=key)
+
     @app.get(PREFIX + "/drafts/<draft_id>")
     @login_required
     def draft(draft_id):
         item = load_draft(draft_id)
         has_photo = bool(item.get("photo")) and drafts.photo_path(draft_id).exists()
-        sections = [dict(s) for s in drafts.editable_sections(item)]
-        slots = max(SECTION_SLOTS, len(sections))
-        sections += [{"heading": "", "body": [], "items": []}] * (slots - len(sections))
-        points = list(item.get("points") or [])
-        points += [""] * (max(POINT_SLOTS, len(points)) - len(points))
+        # エディタに渡す本文。画像には管理画面で表示するための URL を添える（保存はされない）。
+        blocks = [dict(b, url=image_url(draft_id, b["key"])) if b.get("type") == "image" else b
+                  for b in item.get("blocks") or []]
         return render_template("draft.html", d=item, problems=drafts.problems(item),
                                categories=writer.EDIT_CATEGORIES, has_photo=has_photo,
-                               sections=sections, points=points, fallback=drafts.is_short_fallback(item),
+                               blocks=blocks, fallback=drafts.is_short_fallback(item),
                                base=base_url(), active="drafts")
+
+    def save_form(draft_id: str) -> list[str]:
+        form = request.form
+        try:
+            blocks = json.loads(form.get("blocks", "[]"))
+        except ValueError:
+            abort(400, "本文を読み取れませんでした。ページを開き直してください")
+        return drafts.update(draft_id, form.get("category", ""), form.get("headline", ""),
+                             form.get("summary", ""), blocks,
+                             alt=form.get("alt"), credit=form.get("credit"))
 
     @app.post(PREFIX + "/drafts/<draft_id>")
     @login_required
     def save_draft(draft_id):
         load_draft(draft_id)
-        form = request.form
-
-        def lines(text: str) -> list[str]:
-            return [line.strip() for line in text.replace("\r\n", "\n").split("\n") if line.strip()]
-
-        def paragraphs(text: str) -> list[str]:
-            return [p.strip() for p in text.replace("\r\n", "\n").split("\n\n") if p.strip()]
-
-        points = [form.get(f"point{i}", "") for i in range(1, 21) if f"point{i}" in form]
-        sections = [{"heading": form.get(f"heading{i}", ""),
-                     "body": paragraphs(form.get(f"body{i}", "")),
-                     "items": lines(form.get(f"items{i}", ""))}
-                    for i in range(1, 41) if f"heading{i}" in form]
-        found = drafts.update(draft_id, form.get("category", ""), form.get("headline", ""),
-                              form.get("summary", ""), form.get("lead", ""), points, sections,
-                              alt=form.get("alt"), credit=form.get("credit"))
-        if form.get("action") != "publish":
+        found = save_form(draft_id)
+        if request.form.get("action") != "publish":
             flash("保存しました（まだ公開していません）" if not found
                   else "保存しました。ただしこのままでは公開できません", "ok" if not found else "error")
             return redirect(url_for("draft", draft_id=draft_id))
@@ -254,6 +251,40 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
         print(f"[ADMIN] published {draft_id} by {g.user!r}")
         flash("公開しました。" + result["git"], "ok" if result["pushed"] else "error")
         return redirect(url_for("dashboard"))
+
+    @app.post(PREFIX + "/drafts/<draft_id>/autosave")
+    @login_required
+    def autosave(draft_id):
+        """editor.js が編集のたびに呼ぶ自動保存。公開はしない。公開前のチェックの結果を返す。"""
+        load_draft(draft_id)
+        found = save_form(draft_id)
+        return jsonify({"problems": found, "savedAt": drafts.get(draft_id)["updatedAt"]})
+
+    @app.post(PREFIX + "/drafts/<draft_id>/images")
+    @login_required
+    def add_image(draft_id):
+        """本文に入れる画像を受け取る。公開するまでは admin-data/ に置く（公開サイトには出ない）。"""
+        load_draft(draft_id)
+        upload = request.files.get("image")
+        if upload is None:
+            return jsonify({"error": "画像が届いていません"}), 400
+        try:
+            info = drafts.add_image(draft_id, upload.read())
+        except drafts.DraftError as error:
+            return jsonify({"error": str(error)}), 400
+        print(f"[ADMIN] image {info['key']} added to {draft_id} by {g.user!r}")
+        return jsonify(dict(info, url=image_url(draft_id, info["key"])))
+
+    @app.get(PREFIX + "/drafts/<draft_id>/images/<key>")
+    @login_required
+    def draft_image(draft_id, key):
+        try:
+            path = drafts.image_path(draft_id, key)
+        except drafts.DraftError:
+            abort(404)
+        if not path.exists():
+            abort(404)
+        return send_file(path, mimetype="image/jpeg", max_age=0)
 
     @app.post(PREFIX + "/drafts/<draft_id>/regenerate")
     @login_required
@@ -275,9 +306,13 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
         if item.get("photo") and drafts.photo_path(draft_id).exists():
             post["hero"] = {"src": marker, "alt": item["photo"].get("alt", ""),
                             "credit": item["photo"].get("credit", "")}
+        # 本文の画像は公開前なので admin-data/ から出す（公開時の置き場所はまだ無い）。
+        post["blocks"] = [dict(b, src=f"assets/__draft_image__/{b['key']}") if b.get("type") == "image" else b
+                          for b in post.get("blocks") or []]
         html = drafts.publisher.load_daily_blog().page(post)
         photo_url = url_for("draft_photo", draft_id=draft_id)
         html = html.replace("../" + str(escape(marker)), photo_url)
+        html = html.replace("../assets/__draft_image__/", image_url(draft_id, "0" * 12)[:-12])
         # 記事ページは /blog/ からの相対パスで CSS を読むので、基準を合わせる。
         html = html.replace("<head>", '<head><base href="/blog/">', 1)
         banner = ('<div style="background:var(--ink);color:var(--white);font-size:13px;font-weight:500;padding:10px 16px;'

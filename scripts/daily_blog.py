@@ -218,18 +218,8 @@ def article_url(post: dict) -> str:
 
 
 def text_parts(post: dict) -> list[str]:
-    """記事の本文を平らにした一覧（読了目安と検査に使う）。"""
-    parts: list[str] = []
-    if post.get("sections"):
-        parts.append(str(post.get("lead", "")))
-        parts += [str(p) for p in post.get("points", [])]
-        for section in post["sections"]:
-            parts.append(str(section.get("heading", "")))
-            parts += [str(p) for p in section.get("body", [])]
-            parts += [str(i) for i in section.get("items", [])]
-    else:
-        parts += [str(p) for p in post.get("body", [])]
-    return [p for p in parts if p]
+    """記事の本文を平らにした一覧（読了目安に使う）。"""
+    return [p for p in block_texts(post.get("blocks") or []) if p]
 
 
 def reading_minutes(post: dict) -> int:
@@ -293,30 +283,79 @@ def journal_block(posts: list[dict]) -> str:
 
 # --- article page -------------------------------------------------------------
 
-def article_body(post: dict) -> str:
-    """本文HTML。装飾を足さず、導入・わかること・見出し・段落・チェックリストを順に置くだけ
-    （MUNDIAL・Cult Kits の記事ページ。docs/design.md「記事」）。旧形式（段落だけ）は段落だけ。"""
-    sections = post.get("sections") or []
-    if not sections:
-        return "".join("<p>" + escape(p) + "</p>" for p in post.get("body", []))
-    out = []
-    lead = str(post.get("lead", "")).strip()
-    if lead:
-        out.extend("<p>" + escape(p) + "</p>" for p in lead.split("\n") if p.strip())
-    points = [p for p in post.get("points", []) if str(p).strip()]
+# 記事の本文は「ブロック」の並び（2026-12-14 にブロック型エディタへ移行。docs/admin.md「本文のブロック」）。
+# 旧形式（lead / points / sections、さらに古い body）は移行で消した。並べて持たない
+# （両方あると、どちらが公開されるのか分からなくなる）。
+#   {"type": "paragraph", "text": "..."}            段落
+#   {"type": "heading",   "text": "..."}            章の見出し（h2。目次用に s1, s2… の id）
+#   {"type": "list",      "items": ["...", ...]}    箇条書き（持ち物・手順）
+#   {"type": "points",    "items": ["...", ...]}    「この記事でわかること」
+#   {"type": "image", "src": "assets/photos/...jpg", "alt": "...", "caption": "...", "w": 1600, "h": 1067}
+BLOCK_TYPES = ("paragraph", "heading", "list", "points", "image")
+
+
+def blocks_from(lead: str, points: list[str], sections: list[dict]) -> list[dict]:
+    """AI の出力（導入・わかること・章）をブロックの並びにする。"""
+    blocks: list[dict] = [{"type": "paragraph", "text": p.strip()} for p in str(lead).split("\n") if p.strip()]
+    points = [str(p).strip() for p in points if str(p).strip()]
     if points:
-        out.append('<aside class="points" aria-label="この記事でわかること"><p>この記事でわかること</p><ul>'
-                   + "".join("<li>" + escape(p) + "</li>" for p in points) + "</ul></aside>")
-    number = 0
+        blocks.append({"type": "points", "items": points})
     for section in sections:
         heading = str(section.get("heading", "")).strip()
         if heading:
-            number += 1
-            out.append(f'<h2 id="s{number}">{escape(heading)}</h2>')
-        out.extend("<p>" + escape(p) + "</p>" for p in section.get("body", []) if str(p).strip())
-        items = [i for i in section.get("items", []) if str(i).strip()]
+            blocks.append({"type": "heading", "text": heading})
+        blocks += [{"type": "paragraph", "text": str(p).strip()} for p in section.get("body", []) if str(p).strip()]
+        items = [str(i).strip() for i in section.get("items", []) if str(i).strip()]
         if items:
-            out.append('<ul class="checklist">' + "".join("<li>" + escape(i) + "</li>" for i in items) + "</ul>")
+            blocks.append({"type": "list", "items": items})
+    return blocks
+
+
+def block_texts(blocks: list[dict]) -> list[str]:
+    """ブロックの文字をすべて並べる（読了目安・禁止表現の検査）。画像は説明文と注記も含める。"""
+    parts: list[str] = []
+    for block in blocks:
+        if block.get("type") in ("paragraph", "heading"):
+            parts.append(str(block.get("text", "")))
+        elif block.get("type") in ("list", "points"):
+            parts += [str(i) for i in block.get("items", [])]
+        elif block.get("type") == "image":
+            parts += [str(block.get("alt", "")), str(block.get("caption", ""))]
+    return [p for p in parts if p.strip()]
+
+
+def image_block(block: dict, root: str = "../") -> str:
+    src = str(block.get("src", ""))
+    if not src.startswith("assets/"):
+        return ""
+    w, h = int(block.get("w") or 1600), int(block.get("h") or 1067)
+    caption = f'<figcaption>{escape(block["caption"])}</figcaption>' if str(block.get("caption", "")).strip() else ""
+    return (f'<figure class="article-figure"><img src="{root}{escape(src)}" alt="{escape(block.get("alt", ""))}" '
+            f'width="{w}" height="{h}" loading="lazy" decoding="async">{caption}</figure>')
+
+
+def article_body(post: dict) -> str:
+    """本文HTML。装飾を足さず、ブロックを順に置くだけ（MUNDIAL・Cult Kits の記事ページ。docs/design.md「記事」）。"""
+    out = []
+    number = 0
+    for block in post.get("blocks") or []:
+        kind = block.get("type")
+        if kind == "paragraph" and str(block.get("text", "")).strip():
+            out.append("<p>" + escape(block["text"]) + "</p>")
+        elif kind == "heading" and str(block.get("text", "")).strip():
+            number += 1
+            out.append(f'<h2 id="s{number}">{escape(block["text"])}</h2>')
+        elif kind in ("list", "points"):
+            items = "".join("<li>" + escape(i) + "</li>" for i in block.get("items", []) if str(i).strip())
+            if not items:
+                continue
+            if kind == "points":
+                out.append('<aside class="points" aria-label="この記事でわかること"><p>この記事でわかること</p>'
+                           f'<ul>{items}</ul></aside>')
+            else:
+                out.append(f'<ul class="checklist">{items}</ul>')
+        elif kind == "image":
+            out.append(image_block(block))
     return "".join(out)
 
 
@@ -330,8 +369,8 @@ def sources_box(post: dict) -> str:
         links = ["<li>" + ext_link(OFFICIAL, "Y.S.C.C.横浜 公式サイト") + "</li>",
                  "<li>" + ext_link(JFL, "JFL公式 試合日程") + "</li>",
                  "<li>" + ext_link(TICKET, "Y.S.C.C.公式チケット") + "</li>"]
-    # 旧形式の記事は本文の最後の段落にすでに CLOSING が入っている。
-    closing = f"<p>{escape(CLOSING)}</p>" if post.get("sections") else ""
+    # 締めの一文（CLOSING）はここで全記事に付ける。本文のブロックには入れない。
+    closing = f"<p>{escape(CLOSING)}</p>"
     return (f'<aside class="sources"><h2>公式情報で確認する</h2><ul>{"".join(links)}</ul>'
             f'{closing}<p class="note">※ {escape(DISCLAIMER)}</p></aside>')
 
@@ -440,7 +479,7 @@ def rotation_post(date: str) -> dict:
         "visual": "DAILY",
         "title": datetime.strptime(date, "%Y-%m-%d").strftime("%Y年%m月%d日") + "のYSCC観戦ノート｜" + title,
         "summary": summary,
-        "body": [summary, tip, CLOSING],
+        "blocks": [{"type": "paragraph", "text": t} for t in (summary, tip)],
         "sources": [
             {"label": "JFL公式 試合日程", "url": JFL},
             {"label": "Y.S.C.C.公式チケット", "url": TICKET}

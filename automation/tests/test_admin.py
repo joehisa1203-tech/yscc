@@ -9,6 +9,7 @@ Break one on purpose and the matching test must fail, e.g.:
 - make drafts.create_for() also call publisher.rebuild_and_ship()  -> DraftIsNotPublicTest
 - drop the problems() check from drafts.publish()                   -> PublishTest
 - remove limiter.blocked() from the login view                      -> LoginTest
+- let drafts.publish() skip the image-alt check in problems()       -> BodyImageTest
 """
 from __future__ import annotations
 
@@ -82,6 +83,20 @@ def jpeg() -> bytes:
     return buffer.getvalue()
 
 
+def photo_with_gps() -> bytes:
+    """スマートフォンの写真のように撮影場所（GPS）の入った、大きな縦長の JPEG。"""
+    image = Image.new("RGB", (3000, 4000), (200, 30, 30))
+    exif = Image.Exif()
+    exif[0x8825] = {1: "N", 2: (35.0, 28.0, 0.0)}   # GPSInfo
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", exif=exif)
+    return buffer.getvalue()
+
+
+def paragraph(text: str) -> dict:
+    return {"type": "paragraph", "text": text}
+
+
 def posts_in(root: Path) -> list[dict]:
     return json.loads((root / "data" / "posts.json").read_text(encoding="utf-8"))["posts"]
 
@@ -130,10 +145,15 @@ class PublishTest(unittest.TestCase):
             self.assertEqual(post["id"], "2026-11-29-daily-football")
             # 新形式の記事のタイトルに日付の前置きは付けない（日付は別に表示する）。
             self.assertEqual(post["title"], LLM_ARTICLE["title"])
-            self.assertEqual(post["sections"], LLM_ARTICLE["sections"])
+            # AI の導入・わかること・章は、本文ブロックの並びになって公開される。
+            kinds = [b["type"] for b in post["blocks"]]
+            self.assertEqual(kinds[:2], ["paragraph", "points"])
+            self.assertEqual(kinds.count("heading"), 4)
+            self.assertEqual(kinds.count("list"), 1)
+            self.assertEqual(post["blocks"][0]["text"], LLM_ARTICLE["lead"])
             self.assertEqual(post["audience"], LLM_ARTICLE["audience"])
-            self.assertNotIn("body", post)
-            self.assertNotIn("status", post)
+            for old in ("body", "lead", "points", "sections", "status"):
+                self.assertNotIn(old, post)
             self.assertTrue((export / "blog" / "2026-11-29-daily-football.html").exists())
             self.assertEqual(drafts.load(), [])
             self.assertIn("GIT_PUSH", result["git"])
@@ -141,8 +161,8 @@ class PublishTest(unittest.TestCase):
     def test_an_edit_with_an_invented_result_is_not_published(self):
         with sandbox() as (root, export):
             draft = drafts.create_for("2026-11-29")
-            found = drafts.update(draft["id"], "観戦ガイド", "快勝", "要約です", "導入",
-                                  [], [{"heading": "結果", "body": ["Y.S.C.C.は2-1で勝利した。"]}])
+            found = drafts.update(draft["id"], "観戦ガイド", "快勝", "要約です",
+                                  [{"type": "heading", "text": "結果"}, paragraph("Y.S.C.C.は2-1で勝利した。")])
             self.assertTrue(found)
             with self.assertRaises(drafts.DraftError):
                 drafts.publish(draft["id"])
@@ -150,39 +170,47 @@ class PublishTest(unittest.TestCase):
             self.assertFalse(export.exists())
             self.assertEqual(len(drafts.load()), 1)  # 下書きは残る
 
+    def test_a_scoreline_inside_a_list_is_caught_too(self):
+        with sandbox() as _:
+            draft = drafts.create_for("2026-11-29")
+            found = drafts.update(draft["id"], "観戦ガイド", "見出し", "要約",
+                                  [{"type": "list", "items": ["Y.S.C.C.は2-1で勝利した。"]}])
+            self.assertTrue(any("スコア" in p for p in found))
+
     def test_edits_are_what_gets_published(self):
         with sandbox() as (root, _):
             draft = drafts.create_for("2026-11-29")
-            drafts.update(draft["id"], "試合情報", "三ツ沢で会いましょう", "人が直した要約", "人が書いた導入",
-                          ["わかること", ""],
-                          [{"heading": "見出し", "body": ["人が書いた一段落目。", "", "二段落目。"], "items": []},
-                           {"heading": "", "body": [], "items": []}])
+            drafts.update(draft["id"], "試合情報", "三ツ沢で会いましょう", "人が直した要約",
+                          [paragraph("人が書いた導入"), paragraph("   "),
+                           {"type": "points", "items": ["わかること", ""]},
+                           {"type": "heading", "text": "見出し"},
+                           paragraph("人が書いた一段落目。"), {"type": "list", "items": ["持ち物", " "]},
+                           {"type": "script", "text": "<script>"}, "not a block"])
             drafts.publish(draft["id"])
             post = posts_in(root)[0]
             self.assertEqual(post["category"], "試合情報")
             self.assertTrue(post["title"].endswith("三ツ沢で会いましょう"))
-            self.assertEqual(post["lead"], "人が書いた導入")
-            self.assertEqual(post["points"], ["わかること"])
-            # 空の章と空の段落は捨てる。
-            self.assertEqual(post["sections"], [{"heading": "見出し", "body": ["人が書いた一段落目。", "二段落目。"], "items": []}])
+            # 空のブロック・空の項目・知らない種類は捨てる。
+            self.assertEqual(post["blocks"], [paragraph("人が書いた導入"), {"type": "points", "items": ["わかること"]},
+                                              {"type": "heading", "text": "見出し"},
+                                              paragraph("人が書いた一段落目。"), {"type": "list", "items": ["持ち物"]}])
             page = (root / "blog" / (post["id"] + ".html")).read_text(encoding="utf-8")
             self.assertIn("人が書いた導入", page)
-            self.assertIn('id="s1"', page)                           # 見出しに目次用の番号が付く
+            self.assertIn('<h2 id="s1">見出し</h2>', page)          # 見出しに目次用の番号が付く
+            self.assertIn('<ul class="checklist"><li>持ち物</li></ul>', page)
+            self.assertIn("この記事でわかること", page)
+            self.assertNotIn("<script>", page.split("</article>")[0].split("<article>")[1])
             # トップページのブログ欄とブログ一覧にも載る。
             self.assertIn("三ツ沢で会いましょう", (root / "index.html").read_text(encoding="utf-8"))
             self.assertIn("三ツ沢で会いましょう", (root / "blog" / "index.html").read_text(encoding="utf-8"))
 
-    def test_saving_a_legacy_draft_converts_it_to_sections(self):
-        # 旧形式（body だけ）の下書きを保存すると新形式になり、body は残さない。
-        with sandbox(article=None) as (root, _):
+    def test_the_fallback_article_is_blocks_too(self):
+        with sandbox(article=None) as _:
             draft = drafts.create_for("2026-11-29")
-            self.assertIn("body", drafts.get(draft["id"]))
-            self.assertTrue(drafts.is_short_fallback(drafts.get(draft["id"])))
-            drafts.update(draft["id"], "観戦ガイド", "見出し", "要約", "", [],
-                          [{"heading": "", "body": ["段落"], "items": []}])
-            saved = drafts.get(draft["id"])
-            self.assertNotIn("body", saved)
-            self.assertEqual(saved["sections"], [{"heading": "", "body": ["段落"], "items": []}])
+            self.assertTrue(drafts.is_short_fallback(draft))
+            self.assertTrue(draft["blocks"])
+            self.assertEqual({b["type"] for b in draft["blocks"]}, {"paragraph"})
+            self.assertNotIn("body", draft)
 
     def test_the_photo_goes_public_only_when_published(self):
         with sandbox() as (root, export):
@@ -193,8 +221,7 @@ class PublishTest(unittest.TestCase):
             self.assertFalse((root / "assets").exists())            # 下書きの写真は公開側に無い
             self.assertFalse((root / "data" / "photos.json").exists())
             drafts.update(draft["id"], "観戦ガイド", LLM_ARTICLE["title"], LLM_ARTICLE["summary"],
-                          LLM_ARTICLE["lead"], LLM_ARTICLE["points"], LLM_ARTICLE["sections"],
-                          alt="三ツ沢のゴール裏", credit="撮影: 編集部")
+                          drafts.get(draft["id"])["blocks"], alt="三ツ沢のゴール裏", credit="撮影: 編集部")
             drafts.publish(draft["id"])
             hero = posts_in(root)[0]["hero"]
             self.assertEqual(hero["alt"], "三ツ沢のゴール裏")
@@ -203,6 +230,138 @@ class PublishTest(unittest.TestCase):
             ledger = json.loads((root / "data" / "photos.json").read_text(encoding="utf-8"))
             self.assertEqual(ledger["photos"][0]["fileId"], "drivefile0001")
             self.assertFalse(drafts.photo_path(draft["id"]).exists())
+
+
+class BodyImageTest(unittest.TestCase):
+    """本文の途中に入れる画像（ブロック型エディタ。2026-12-14）。"""
+
+    def test_an_uploaded_image_is_cleaned_and_stays_private_until_published(self):
+        with sandbox() as (root, export):
+            draft = drafts.create_for("2026-11-29")
+            info = drafts.add_image(draft["id"], photo_with_gps())
+            staged = drafts.image_path(draft["id"], info["key"])
+            self.assertTrue(staged.is_relative_to(config.ADMIN_DATA_DIR))   # 公開前は admin-data/ だけ
+            self.assertFalse((root / "assets").exists())
+            with Image.open(staged) as image:
+                self.assertEqual(image.format, "JPEG")
+                self.assertEqual(max(image.size), drafts.IMAGE_MAX)          # 長辺を縮める（切り抜かない）
+                self.assertEqual((info["w"], info["h"]), (1200, 1600))
+                self.assertNotIn(0x8825, image.getexif())                    # 撮影場所を落とす
+            blocks = drafts.get(draft["id"])["blocks"]
+            blocks.insert(2, {"type": "image", "key": info["key"], "alt": "三ツ沢のスタンド",
+                              "caption": "撮影: 編集部", "w": 1, "h": 1})
+            self.assertEqual(drafts.update(draft["id"], "観戦ガイド", "見出し", "要約", blocks), [])
+            self.assertEqual(drafts.get(draft["id"])["blocks"][2]["w"], 1200)  # 大きさは送られた値を信じない
+            drafts.publish(draft["id"])
+            post = posts_in(root)[0]
+            image = post["blocks"][2]
+            self.assertEqual(image["src"], f"assets/photos/{draft['id']}-{info['key']}.jpg")
+            self.assertNotIn("key", image)
+            self.assertTrue((export / image["src"]).exists())
+            self.assertFalse(drafts.image_dir(draft["id"]).exists())          # 置き場は片づける
+            page = (root / "blog" / (post["id"] + ".html")).read_text(encoding="utf-8")
+            self.assertIn(f'<figure class="article-figure"><img src="../{image["src"]}" alt="三ツ沢のスタンド" '
+                          'width="1200" height="1600"', page)
+            self.assertIn("<figcaption>撮影: 編集部</figcaption>", page)
+
+    def test_an_image_without_a_description_is_not_published(self):
+        with sandbox() as (root, _):
+            draft = drafts.create_for("2026-11-29")
+            info = drafts.add_image(draft["id"], jpeg())
+            found = drafts.update(draft["id"], "観戦ガイド", "見出し", "要約",
+                                  [paragraph("本文"), {"type": "image", "key": info["key"], "alt": " "}])
+            self.assertIn("本文の画像1枚目の説明（代替テキスト）が空です", found)
+            with self.assertRaises(drafts.DraftError):
+                drafts.publish(draft["id"])
+            self.assertEqual(posts_in(root), [])
+
+    def test_the_image_description_is_checked_for_banned_claims(self):
+        with sandbox() as _:
+            draft = drafts.create_for("2026-11-29")
+            info = drafts.add_image(draft["id"], jpeg())
+            found = drafts.update(draft["id"], "観戦ガイド", "見出し", "要約",
+                                  [paragraph("本文"), {"type": "image", "key": info["key"],
+                                                       "alt": "Y.S.C.C.が2-1で勝利した瞬間"}])
+            self.assertTrue(any("スコア" in p for p in found))
+
+    def test_only_this_drafts_own_images_are_kept(self):
+        with sandbox() as _:
+            one = drafts.create_for("2026-11-29")
+            two = drafts.create_for("2026-11-30")
+            theirs = drafts.add_image(two["id"], jpeg())
+            drafts.update(one["id"], "観戦ガイド", "見出し", "要約",
+                          [paragraph("本文"), {"type": "image", "key": theirs["key"], "alt": "a"},
+                           {"type": "image", "key": "../../etc/x", "alt": "a"}])
+            self.assertEqual(drafts.get(one["id"])["blocks"], [paragraph("本文")])
+
+    def test_unreadable_files_are_refused(self):
+        with sandbox() as _:
+            draft = drafts.create_for("2026-11-29")
+            with self.assertRaises(drafts.DraftError):
+                drafts.add_image(draft["id"], b"<svg xmlns='http://www.w3.org/2000/svg'></svg>")
+
+    def test_unpublish_takes_the_image_back(self):
+        with sandbox() as (root, export):
+            draft = drafts.create_for("2026-11-29")
+            info = drafts.add_image(draft["id"], jpeg())
+            drafts.update(draft["id"], "観戦ガイド", "見出し", "要約",
+                          [paragraph("本文"), {"type": "image", "key": info["key"], "alt": "説明"}])
+            drafts.publish(draft["id"])
+            src = posts_in(root)[0]["blocks"][1]["src"]
+            drafts.unpublish(draft["id"])
+            self.assertFalse((root / src).exists())
+            self.assertFalse((export / src).exists())
+            back = drafts.get(draft["id"])["blocks"][1]
+            self.assertEqual((back["key"], back["alt"]), (info["key"], "説明"))
+            self.assertTrue(drafts.image_path(draft["id"], info["key"]).exists())
+            drafts.publish(draft["id"])                              # もう一度公開できる
+            self.assertEqual(posts_in(root)[0]["blocks"][1]["src"], src)
+
+    def test_ai_rewrite_keeps_the_images(self):
+        with sandbox() as _:
+            draft = drafts.create_for("2026-11-29")
+            info = drafts.add_image(draft["id"], jpeg())
+            drafts.update(draft["id"], "観戦ガイド", "見出し", "要約",
+                          [paragraph("本文"), {"type": "image", "key": info["key"], "alt": "説明"}])
+            drafts.regenerate(draft["id"])
+            blocks = drafts.get(draft["id"])["blocks"]
+            self.assertEqual(blocks[-1]["key"], info["key"])
+            self.assertEqual(blocks[0]["text"], LLM_ARTICLE["lead"])
+
+
+class MigrationTest(unittest.TestCase):
+    """旧形式（段落だけの body、lead / points / sections）を blocks に移す scripts/migrate_blocks.py。"""
+
+    def migrate(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("migrate_blocks", REPO / "scripts" / "migrate_blocks.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_old_articles_and_drafts_become_blocks(self):
+        closing = publisher.load_daily_blog().CLOSING
+        old_post = {"id": "2026-11-20-daily-football", "date": "2026-11-20", "category": "観戦ガイド",
+                    "title": "t", "summary": "s", "body": ["一段落目", " ", "二段落目", closing]}
+        with sandbox(posts=[old_post]) as (root, _):
+            drafts.save([{"id": "2026-12-01-daily-football", "date": "2026-12-01", "status": "draft",
+                          "headline": "h", "lead": "導入", "points": ["要点"],
+                          "sections": [{"heading": "章", "body": ["段落"], "items": ["項目"]}]}])
+            module = self.migrate()
+            module.main()
+            module.main()                                           # 2回目は何も変えない
+            post = posts_in(root)[0]
+            self.assertEqual(post["blocks"], [paragraph("一段落目"), paragraph("二段落目")])  # 締めの一文は外す
+            self.assertNotIn("body", post)
+            draft = drafts.load()[0]
+            self.assertEqual(draft["blocks"], [paragraph("導入"), {"type": "points", "items": ["要点"]},
+                                               {"type": "heading", "text": "章"}, paragraph("段落"),
+                                               {"type": "list", "items": ["項目"]}])
+            for old in ("lead", "points", "sections"):
+                self.assertNotIn(old, draft)
+            publisher.load_daily_blog().build()
+            page = (root / "blog" / "2026-11-20-daily-football.html").read_text(encoding="utf-8")
+            self.assertEqual(page.count(closing), 1)                 # 締めの一文は公式情報の欄に1回だけ
 
 
 class PhotoFitTest(unittest.TestCase):
@@ -287,14 +446,15 @@ class BuildTest(unittest.TestCase):
 
     def test_an_article_cannot_take_the_blog_index_name(self):
         post = {"id": "index", "date": "2026-11-29", "category": "観戦ガイド", "title": "t", "summary": "s",
-                "body": ["b"]}
+                "blocks": [paragraph("b")]}
         with sandbox(posts=[post]) as (root, _):
             with self.assertRaises(ValueError):
                 publisher.load_daily_blog().build()
 
     def test_the_top_page_gets_the_shared_header_footer_and_latest_posts(self):
         post = {"id": "2026-11-28-daily-football", "date": "2026-11-28", "category": "横浜の街",
-                "title": "2026年11月28日のYSCC観戦ノート｜横浜の週末", "summary": "要約", "body": ["本文"]}
+                "title": "2026年11月28日のYSCC観戦ノート｜横浜の週末", "summary": "要約",
+                "blocks": [paragraph("本文")]}
         with sandbox(posts=[post]) as (root, _):
             publisher.load_daily_blog().build()
             top = (root / "index.html").read_text(encoding="utf-8")
@@ -307,7 +467,7 @@ class BuildTest(unittest.TestCase):
 
     def test_the_top_page_starts_with_the_newest_posts(self):
         older = {"id": "2026-11-27-daily-football", "date": "2026-11-27", "category": "観戦ガイド",
-                 "title": "古い記事", "summary": "古い要約", "body": ["本文"]}
+                 "title": "古い記事", "summary": "古い要約", "blocks": [paragraph("本文")]}
         newer = dict(older, id="2026-11-28-daily-football", date="2026-11-28", title="新しい記事", summary="新しい要約")
         with sandbox(posts=[newer, older]) as (root, _):
             publisher.load_daily_blog().build()
@@ -424,7 +584,7 @@ class PublishedListTest(AdminWebCase):
         from automation.app import drafts
         drafts.save_posts([{"id": "2026-11-28-daily-football", "date": "2026-11-28", "category": "横浜の街",
                             "title": "2026年11月28日のYSCC観戦ノート｜横浜の街で過ごす週末", "summary": "要約",
-                            "body": ["本文"]}])
+                            "blocks": [paragraph("本文")]}])
         self.login()
         page = self.client.get("/admin/").get_data(as_text=True)
         posts = page.split('id="posts"')[1].split("</section>")[0]
@@ -445,18 +605,17 @@ class PublishButtonTest(AdminWebCase):
         self.assertEqual(posts_in(self.root), [])
 
         html = page.get_data(as_text=True)
-        self.assertIn('name="heading6"', html)                   # 章の入力欄は6つ
+        self.assertRegex(html, r'src="/admin/static/editor\.js\?v=[0-9a-f]{10}"')   # 本文はブロック型エディタ
+        self.assertIn('id="blocks-data"', html)
+        blocks = [paragraph("一段落目。"), {"type": "heading", "text": "見出し"},
+                  {"type": "list", "items": ["持ち物", "時間"]}]
         self.client.post(f"/admin/drafts/{draft['id']}", data={
             "csrf": csrf_of(html), "action": "publish",
             "category": "観戦ガイド", "headline": "編集した見出し", "summary": "編集した要約",
-            "lead": "導入", "point1": "わかること", "point2": "", "point3": "",
-            "heading1": "見出し", "body1": "一段落目。\r\n\r\n二段落目。", "items1": "持ち物\r\n\r\n時間",
-            "heading2": "", "body2": "", "items2": ""})
+            "blocks": json.dumps(blocks, ensure_ascii=False)})
         post = posts_in(self.root)[0]
         self.assertTrue(post["title"].endswith("編集した見出し"))
-        self.assertEqual(post["sections"], [{"heading": "見出し", "body": ["一段落目。", "二段落目。"],
-                                             "items": ["持ち物", "時間"]}])
-        self.assertEqual(post["points"], ["わかること"])
+        self.assertEqual(post["blocks"], blocks)
 
         self.client.post(f"/admin/posts/{post['id']}/unpublish", data={"csrf": self.token()})
         self.assertEqual(posts_in(self.root), [])
@@ -467,9 +626,54 @@ class PublishButtonTest(AdminWebCase):
         draft = drafts.create_for("2026-11-29")
         self.client.post(f"/admin/drafts/{draft['id']}", data={
             "csrf": self.token(), "action": "save", "category": "観戦ガイド",
-            "headline": "見出し", "summary": "要約", "lead": "導入", "heading1": "", "body1": "本文"})
+            "headline": "見出し", "summary": "要約", "blocks": json.dumps([paragraph("本文")])})
         self.assertEqual(posts_in(self.root), [])
         self.assertEqual(drafts.get(draft["id"])["headline"], "見出し")
+
+    def test_autosave_saves_reports_problems_and_publishes_nothing(self):
+        self.login()
+        draft = drafts.create_for("2026-11-29")
+        answer = self.client.post(f"/admin/drafts/{draft['id']}/autosave", data={
+            "csrf": self.token(), "category": "観戦ガイド", "headline": "見出し", "summary": "要約",
+            "blocks": json.dumps([paragraph("Y.S.C.C.は2-1で勝利した。")])}).get_json()
+        self.assertTrue(any("スコア" in p for p in answer["problems"]))
+        self.assertEqual(drafts.get(draft["id"])["blocks"], [paragraph("Y.S.C.C.は2-1で勝利した。")])
+        self.assertEqual(posts_in(self.root), [])
+        self.assertFalse(self.export.exists())
+
+    def test_autosave_needs_the_form_token(self):
+        self.login()
+        draft = drafts.create_for("2026-11-29")
+        answer = self.client.post(f"/admin/drafts/{draft['id']}/autosave", data={
+            "headline": "書き換え", "blocks": "[]"})
+        self.assertEqual(answer.status_code, 400)
+        self.assertEqual(drafts.get(draft["id"])["headline"], LLM_ARTICLE["title"])
+
+    def test_body_images_upload_preview_and_stay_off_the_site(self):
+        draft = drafts.create_for("2026-11-29")
+        url = f"/admin/drafts/{draft['id']}/images"
+        self.assertIn(self.client.post(url).status_code, (302, 400))          # ログイン前は受け取らない
+        self.assertFalse(drafts.image_dir(draft["id"]).exists())
+        self.login()
+        token = self.token()
+        self.assertEqual(self.client.post(url, data={"image": (io.BytesIO(jpeg()), "a.jpg")},
+                                          content_type="multipart/form-data").status_code, 400)  # 合言葉が要る
+        answer = self.client.post(url, data={"csrf": token, "image": (io.BytesIO(jpeg()), "a.jpg")},
+                                  content_type="multipart/form-data").get_json()
+        self.assertEqual(answer["url"], f"{url}/{answer['key']}")
+        self.assertEqual(self.client.get(answer["url"]).mimetype, "image/jpeg")
+        self.assertEqual(self.client.get(f"{url}/../../users").status_code, 404)
+        bad = self.client.post(url, data={"csrf": token, "image": (io.BytesIO(b"not an image"), "a.jpg")},
+                               content_type="multipart/form-data")
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn("読めません", bad.get_json()["error"])
+        self.client.post(f"/admin/drafts/{draft['id']}/autosave", data={
+            "csrf": token, "category": "観戦ガイド", "headline": "見出し", "summary": "要約",
+            "blocks": json.dumps([paragraph("本文"), {"type": "image", "key": answer["key"], "alt": "スタンド"}])})
+        preview = self.client.get(f"/admin/drafts/{draft['id']}/preview").get_data(as_text=True)
+        self.assertIn(f'<img src="{answer["url"]}" alt="スタンド"', preview)
+        self.assertFalse((self.root / "assets").exists())                     # 公開側には何も置かない
+        self.assertFalse(self.export.exists())
 
     def test_the_help_page_needs_a_login(self):
         self.assertEqual(self.client.get("/admin/help").status_code, 302)

@@ -58,6 +58,8 @@ scheduler が毎日 `PUBLISH_AT` に行うのは 1〜2 まで（`drafts.create_t
   利用者の指示による。JSON Schema で固定:
   `category` / `title` / `summary` / `lead`（導入）/ `points`（この記事でわかること、3つ）/
   `sections`（章。`heading`・`body`（段落）・`items`（チェックリスト））
+  - これは AI に書かせる形。下書きにするときに本文ブロック（`blocks`）へ並べ替えて保存する
+    （`drafts.structured` → `daily_blog.blocks_from`。`docs/admin.md`「本文のブロック」）
   - 指示は「5章×各3段落・本文3,000〜3,800字」。検査の下限は「4〜6章・各章2〜4段落・
     各段落80〜400字・本文の合計1,800字以上」。gpt-4.1-mini は指示より短く書く
     （試行で1,300字前後）ので、指示を高めに、検査を現実的な値にしている
