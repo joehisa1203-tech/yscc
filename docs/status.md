@@ -7,6 +7,10 @@
   退避: `/home/ubuntu/backups/var-www-yscc-20261214-0144-before-hama.tar.gz`（展開して一致を確認）、
   `nginx-yscc-20261214-0144-before-hama.conf`、`ycss-env-20261214-before-hama`、ブランチ `backup/main-before-hama-20261214-0144`。
   公開サイト・記事・管理画面のログインが 200、`/.env`・`/admin-data/` が 404 であることを確認した。
+- 追加の反映（2026-12-14、利用者の指示「Deploy」）: 写真の確認・回る看板の表紙・空のカテゴリーをメニューから外す・
+  トップの一言を外す・管理画面の公開中の記事の一覧。同じ手順（早送り → build → 作り直し → 書き出し → push）。
+  退避: `ycss-admin-data-20261214-0547-before-sign.tar.gz`・`var-www-yscc-20261214-0547-before-sign.tar.gz`
+  （どちらも展開して一致を確認）。写真の確認の前の下書きは `ycss-admin-data-*-before-photo-check.tar.gz`。
 
 利用者の依頼:「コーポレート向けに洗練されたデザイン」「AIで生成した風（AI SLOP）をやめる」
 「既存の情報に追加しない・重複させない」「ブログ記事を読み物として成立する構成に」「管理画面を初心者でも
