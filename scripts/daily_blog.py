@@ -146,7 +146,7 @@ def footer(root: str) -> str:
         '<div class="bar footer-grid">'
         f'<div class="footer-about"><a class="footer-logo" href="{root}">{LOGO}</a>'
         '<p class="footer-lede">JFL・Y.S.C.C.横浜のサッカーを応援する独立メディア。</p>'
-        f'<p class="footer-note">※ {SITE_NAME}はY.S.C.C.横浜・JFLの公式サイトではありません。クラブのロゴ・公式写真・記事は転載していません。'
+        f'<p class="footer-note">※ {SITE_NAME}はY.S.C.C.横浜・JFLの公式サイトではありません。'
         '試合・料金・募集条件は必ず公式でご確認ください。</p></div>'
         f'<nav class="footer-nav" aria-label="記事"><p class="latin">Stories</p>{nav}</nav>'
         f'<nav class="footer-nav" aria-label="公式情報"><p class="latin">Official</p>{official}</nav>'
@@ -234,22 +234,19 @@ def meta(post: dict, no: int | None = None, category: bool = True) -> str:
 
 
 def story_card(post: dict, root: str, no: int | None, heading: str = "h3") -> str:
-    """記事の1枠。上に表紙、下に等幅のメタと要約（docs/design.md「部品」）。
+    """記事の1枠（Venice Beach FC の一覧）。上に正方形の表紙、下にタイトル（最大2行）と日付だけ。
 
-    写真がある記事は白黒の写真が表紙（.story.has-media）。写真の無い記事は、記事の見出しそのものを
-    --mist の面に組んだ「文字の表紙」（.story。上にカテゴリーと番号、下に見出し）。
-    空の代替画像や関係の無い写真では埋めない。"""
+    写真がある記事は写真が表紙（.story.has-media）。写真の無い記事は白い枠の中央にクラブのエンブレム
+    （.tile.placeholder。利用者の指定 2026-12-14）。表紙の中に文字を置かない。"""
     href = f'{root}{escape(article_url(post))}'
     title = escape(display_title(post))
-    summary = f'<p class="summary">{escape(post.get("summary", ""))}</p>'
+    date = f'<p class="meta"><time datetime="{escape(post["date"])}">{display_date(post["date"])}</time></p>'
     if has_photo(post):
-        return (f'<a class="story has-media" href="{href}">{media(post, root, cls="tile media")}'
-                f'<p class="meta">{meta(post, no)}</p><{heading}>{title}</{heading}>{summary}</a>')
-    number = f'<span class="no">No.{no:03d}</span>' if no else ""
-    return (f'<a class="story" href="{href}"><div class="tile">'
-            f'<p class="tile-top"><span class="cat">{escape(post.get("category", ""))}</span>{number}</p>'
-            f'<{heading}>{title}</{heading}></div>'
-            f'<p class="meta">{meta(post, None, category=False)}</p>{summary}</a>')
+        cover, cls = media(post, root, cls="tile media"), "story has-media"
+    else:
+        cover, cls = (f'<div class="tile placeholder"><img src="{root}assets/images/yscc-emblem.png" alt="" '
+                      'width="480" height="480" loading="lazy" decoding="async"></div>'), "story"
+    return f'<a class="{cls}" href="{href}">{cover}<{heading}>{title}</{heading}>{date}</a>'
 
 
 def journal_block(posts: list[dict]) -> str:

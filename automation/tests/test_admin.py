@@ -270,7 +270,7 @@ class BuildTest(unittest.TestCase):
         self.assertLess(journal.index("新しい記事"), journal.index("古い記事"))
         self.assertIn('class="story-grid"', journal)           # ヘッダーのすぐ下から記事の格子
         self.assertNotIn('class="hero', top)                   # 見出し写真を置かない（利用者の判断）
-        self.assertIn("No.002", journal)                       # 通し番号は古い順に 1 から
+        self.assertNotIn("No.0", journal)                      # 一覧はタイトルと日付だけ（番号は記事ページに）
         self.assertIn("<!-- build:updated -->2026.11.28<!-- /build:updated -->", top)
 
     def test_the_site_does_not_carry_a_fixture_list(self):
