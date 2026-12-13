@@ -38,7 +38,6 @@ PHOTO_HEIGHT = int(os.environ.get("PHOTO_HEIGHT", "900"))
 PHOTO_QUALITY = int(os.environ.get("PHOTO_QUALITY", "82"))
 # Alt text and credit are written by a human in .env. The app never invents a
 # description of a photo it cannot see, and never claims an official source.
-PHOTO_ALT = os.environ.get("PHOTO_ALT", "HAMA編集部が用意した横浜のサッカー写真")
 PHOTO_CREDIT = os.environ.get("PHOTO_CREDIT", "").strip()
 PHOTO_REUSE = os.environ.get("PHOTO_REUSE", "1") not in ("0", "false", "False")
 

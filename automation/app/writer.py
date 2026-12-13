@@ -12,6 +12,7 @@ itself is a small problem; a fan site inventing a scoreline is not.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -374,3 +375,70 @@ def _call(client, date: str, recent_titles: list[str], reasons: list[str]) -> di
     except (TypeError, ValueError) as error:
         print(f"[LLM] could not read the response: {error}")
         return None
+
+
+# --- 写真の確認 ---------------------------------------------------------------
+# Drive の写真は記事と無関係に並んでいる。記事に付ける前に、同じモデルに写真を見せて
+# 「写真の説明（代替テキスト）」と「この記事の写真として誤解を生まないか」を答えさせる
+# （2026-12-14。それまでは固定の説明文で、古い順に機械的に付けていた。沖縄のアウェイ戦の写真が
+# 横浜の会場の記事に付き、説明文はすべて別の告知画像のものだった）。
+
+PHOTO_SYSTEM = """あなたはサッカーのファンメディアの写真編集者です。写真を見て、JSONだけで答えます。
+- alt: 目の見えない読者のための写真の説明。日本語で20〜60文字。写っているものだけを書く。
+  選手名・背番号から推測した名前・チーム名・会場名・日付・スコア・勝敗・観客数は書かない（写真からは確かめられない）。
+- fits: この写真を記事の一番上に置いたとき、読者が記事の内容について誤解しないなら true。
+  例: 会場・アクセス・横浜の街の記事に、別の場所とわかる写真や試合中の選手のアップは false。
+  観戦の楽しみ方・プレーの見どころの記事に、試合中の写真は true。
+  ゴールキーパーの記事に、ゴールキーパーが写っていない写真は false。
+  クラブの歴史の記事に、特定の試合の写真は false。
+  文字や告知のデザインが主の画像、人物の顔だけが大きく写った写真、ぼけて何かわからない写真は false。
+- reason: fits の理由を日本語で40文字以内。"""
+
+PHOTO_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["alt", "fits", "reason"],
+    "properties": {"alt": {"type": "string"}, "fits": {"type": "boolean"}, "reason": {"type": "string"}},
+}
+
+
+def judge_photo(jpeg: bytes, article: dict, client=None) -> dict | None:
+    """{"alt", "fits", "reason"}。API が使えない・答えが読めないときは None（写真を付けない側に倒す）。
+
+    article は category / headline（または title）/ summary を持つ記事か下書き。
+    説明文に禁止表現（スコア・結果など）が入ったら、その写真は使わない（fits=False）。"""
+    if client is None:
+        if not configured():
+            return None
+        import openai
+        client = openai.OpenAI()
+    headline = article.get("headline") or article.get("title") or ""
+    text = (f"カテゴリー: {article.get('category', '')}\nタイトル: {headline}\n"
+            f"要約: {article.get('summary', '')}\nこの記事の写真として使えるか判断してください。")
+    image = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii")
+    try:
+        response = client.chat.completions.create(
+            model=MODEL,
+            max_tokens=400,
+            messages=[
+                {"role": "system", "content": PHOTO_SYSTEM},
+                {"role": "user", "content": [{"type": "text", "text": text},
+                                             {"type": "image_url", "image_url": {"url": image, "detail": "low"}}]},
+            ],
+            response_format={"type": "json_schema",
+                             "json_schema": {"name": "photo_check", "strict": True, "schema": PHOTO_SCHEMA}},
+        )
+        choice = response.choices[0]
+        if choice.finish_reason != "stop":
+            print(f"[PHOTO] check unusable finish_reason={choice.finish_reason!r}")
+            return None
+        verdict = json.loads(choice.message.content)
+    except Exception as error:  # 写真の確認が落ちても記事の下書きは止めない
+        print(f"[PHOTO] check failed: {error}")
+        return None
+    alt = str(verdict.get("alt", "")).strip()
+    fits = bool(verdict.get("fits"))
+    reason = str(verdict.get("reason", "")).strip()
+    if not alt or len(alt) > 80 or banned_problems([alt]):
+        fits, reason = False, f"説明文が使えない: {alt[:40]}"
+    return {"alt": alt, "fits": fits, "reason": reason}

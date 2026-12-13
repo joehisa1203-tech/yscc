@@ -202,13 +202,56 @@ class PublishTest(unittest.TestCase):
             self.assertFalse(drafts.photo_path(draft["id"]).exists())
 
 
+class PhotoFitTest(unittest.TestCase):
+    """写真は記事に合うと確かめたものだけ付ける（2026-12-14。古い順に機械的に付けていた結果、
+    沖縄のアウェイ戦の写真が横浜の会場の記事に付き、説明文はすべて別の告知画像のものだった）。"""
+
+    def run_auto(self, verdicts, key="set"):
+        answers = iter(verdicts)
+        items = [{"fileId": f"drivefile000{i}", "driveName": f"{i}.jpg"} for i in range(1, 4)]
+        with sandbox() as (root, _), \
+             mock.patch.object(config, "drive_configured", lambda: True), \
+             mock.patch.object(writer, "configured", lambda: key == "set"), \
+             mock.patch.object(drive_photos, "candidates_for_draft", lambda _e, _l: items), \
+             mock.patch.object(drive_photos, "fetch", lambda _i: jpeg()), \
+             mock.patch.object(writer, "judge_photo", lambda _j, _a: next(answers)):
+            return drafts.auto_photo("2026-11-29-daily-football", set(), {"headline": "会場への行き方"})
+
+    def test_skips_photos_that_do_not_fit_the_article(self):
+        photo = self.run_auto([{"alt": "試合中の選手", "fits": False, "reason": "会場の記事に試合写真"},
+                               {"alt": "スタジアムの入口", "fits": True, "reason": ""}])
+        self.assertEqual(photo["fileId"], "drivefile0002")
+        self.assertEqual(photo["alt"], "スタジアムの入口")
+
+    def test_no_photo_when_nothing_fits(self):
+        no = {"alt": "試合中の選手", "fits": False, "reason": "合わない"}
+        self.assertIsNone(self.run_auto([no, no, no]))
+
+    def test_no_photo_when_the_fit_cannot_be_checked(self):
+        self.assertIsNone(self.run_auto([], key="unset"))
+
+    def test_a_photo_without_a_description_is_not_published(self):
+        with sandbox() as (root, _):
+            with mock.patch.object(drive_photos, "download", lambda _s, _i: jpeg()), \
+                 mock.patch.object(drive_photos, "build_service", lambda: None), \
+                 mock.patch.object(writer, "judge_photo", lambda _j, _a: None):
+                draft = drafts.create_for("2026-11-29")
+                drafts.set_photo(draft["id"], "drivefile0001", "yokohama.jpg")
+            with self.assertRaises(drafts.DraftError):
+                drafts.publish(draft["id"])
+            self.assertEqual(posts_in(root), [])
+
+
 class UnpublishTest(unittest.TestCase):
     def test_unpublish_removes_the_page_and_keeps_a_draft(self):
         with sandbox() as (root, export):
+            seen = {"alt": "スタンドから見たピッチ", "fits": True, "reason": ""}
             with mock.patch.object(drive_photos, "download", lambda _s, _i: jpeg()), \
-                 mock.patch.object(drive_photos, "build_service", lambda: None):
+                 mock.patch.object(drive_photos, "build_service", lambda: None), \
+                 mock.patch.object(writer, "judge_photo", lambda _j, _a: seen):
                 draft = drafts.create_for("2026-11-29")
                 drafts.set_photo(draft["id"], "drivefile0001", "yokohama.jpg")
+            self.assertEqual(drafts.get(draft["id"])["photo"]["alt"], "スタンドから見たピッチ")  # 説明は写真ごと
             drafts.publish(draft["id"])
             src = posts_in(root)[0]["hero"]["src"]
             drafts.unpublish(draft["id"])

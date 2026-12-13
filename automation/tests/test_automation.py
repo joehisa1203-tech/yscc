@@ -75,7 +75,7 @@ class ChooseTest(unittest.TestCase):
     def test_prefers_a_photo_that_was_never_published(self):
         images = [photo("a", "a.jpg", "1"), photo("b", "b.jpg", "2")]
         ledger = {"photos": [{"fileId": "a", "date": "2026-11-20"}]}
-        self.assertEqual(drive_photos.choose(images, ledger)["id"], "b")
+        self.assertEqual(drive_photos.candidates(images, ledger)[0]["id"], "b")
 
     # PHOTO_REUSE は必ず明示する。既定値に頼ると、運用中の `.env` が PHOTO_REUSE=0 の
     # ときにこのテストだけが落ちる（2026-11-27に実際に起きた）。テストは環境変数で
@@ -85,13 +85,13 @@ class ChooseTest(unittest.TestCase):
         ledger = {"photos": [{"fileId": "a", "date": "2026-11-20"},
                              {"fileId": "b", "date": "2026-11-21"}]}
         with mock.patch.object(config, "PHOTO_REUSE", True):
-            self.assertEqual(drive_photos.choose(images, ledger)["id"], "a")
+            self.assertEqual(drive_photos.candidates(images, ledger)[0]["id"], "a")
 
     def test_returns_nothing_when_reuse_is_disabled(self):
         images = [photo("a", "a.jpg", "1")]
         ledger = {"photos": [{"fileId": "a", "date": "2026-11-20"}]}
         with mock.patch.object(config, "PHOTO_REUSE", False):
-            self.assertIsNone(drive_photos.choose(images, ledger))
+            self.assertEqual(drive_photos.candidates(images, ledger), [])
 
 
 class HeroImageTest(unittest.TestCase):
@@ -149,7 +149,7 @@ class FolderAccessTest(unittest.TestCase):
              mock.patch.object(drive_photos, "build_service", lambda: service), \
              mock.patch.object(drive_photos, "extract_folder_id", lambda _v: "nope"):
             self.assertIsNone(drive_photos.folder_images())
-            self.assertIsNone(drive_photos.pick_for_draft(set()))
+            self.assertIsNone(drive_photos.candidates_for_draft(set()))
 
 
 class PickForDraftTest(unittest.TestCase):
@@ -157,7 +157,7 @@ class PickForDraftTest(unittest.TestCase):
         images = [photo("a", "a.jpg", "1"), photo("b", "b.jpg", "2")]
         with mock.patch.object(drive_photos, "folder_images", lambda: images), \
              mock.patch.object(drive_photos, "load_ledger", lambda: {"photos": []}):
-            self.assertEqual(drive_photos.pick_for_draft({"a"})["fileId"], "b")
+            self.assertEqual(drive_photos.candidates_for_draft({"a"})[0]["fileId"], "b")
 
 
 class ArticlePageTest(unittest.TestCase):

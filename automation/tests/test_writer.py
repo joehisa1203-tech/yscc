@@ -262,5 +262,25 @@ class ExportSiteTest(unittest.TestCase):
             self.assertFalse((target / "admin-data").exists())
 
 
+
+class JudgePhotoTest(unittest.TestCase):
+    ARTICLE = {"category": "観戦ガイド", "headline": "ゴールキーパーに注目", "summary": "要約"}
+
+    def test_returns_the_alt_and_the_fit(self):
+        client = FakeClient({"alt": "ゴール前でボールを止めるゴールキーパー", "fits": True, "reason": "主題と一致"})
+        verdict = writer.judge_photo(b"jpeg", self.ARTICLE, client=client)
+        self.assertEqual(verdict, {"alt": "ゴール前でボールを止めるゴールキーパー", "fits": True, "reason": "主題と一致"})
+        sent = client.calls[0]["messages"][1]["content"]
+        self.assertEqual(sent[1]["type"], "image_url")              # 写真そのものを見せている
+        self.assertIn("ゴールキーパーに注目", sent[0]["text"])       # 記事と照らしている
+
+    def test_a_description_with_banned_content_makes_the_photo_unusable(self):
+        client = FakeClient({"alt": "3-0で勝利して喜ぶ選手たち", "fits": True, "reason": ""})
+        self.assertFalse(writer.judge_photo(b"jpeg", self.ARTICLE, client=client)["fits"])
+
+    def test_an_api_failure_returns_none(self):
+        self.assertIsNone(writer.judge_photo(b"jpeg", self.ARTICLE, client=FakeClient(RuntimeError("503"))))
+
+
 if __name__ == "__main__":
     unittest.main()

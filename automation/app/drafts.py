@@ -195,8 +195,9 @@ def photo_on_drafts(drafts: list[dict]) -> set[str]:
     return {d["photo"]["fileId"] for d in drafts if d.get("photo") and d["photo"].get("fileId")}
 
 
-def new_photo(file_id: str, drive_name: str) -> dict:
-    photo = {"fileId": file_id, "driveName": drive_name, "alt": config.PHOTO_ALT}
+def new_photo(file_id: str, drive_name: str, alt: str) -> dict:
+    """alt は写真ごとの説明（writer.judge_photo が写真を見て書く。管理画面で直せる）。"""
+    photo = {"fileId": file_id, "driveName": drive_name, "alt": alt}
     if config.PHOTO_CREDIT:
         photo["credit"] = config.PHOTO_CREDIT
     return photo
@@ -217,28 +218,79 @@ def create_for(date: str) -> dict | None:
         post, note = write_content(date, recent_titles())
         draft = from_post(post, "draft")
         draft["note"] = note
-        draft["photo"] = auto_photo(draft["id"], photo_on_drafts(drafts))
+        draft["photo"] = auto_photo(draft["id"], photo_on_drafts(drafts), draft)
         drafts.append(draft)
         save(drafts)
     print(f"[DRAFT] created {draft['id']} ({note}); waiting for 公開 in the admin screen")
     return draft
 
 
-def auto_photo(draft_id: str, exclude: set[str]) -> dict | None:
+PHOTO_TRIES = 8   # 1本の下書きにつき、記事に合うか確かめる写真の最大数（API呼び出しの上限）
+
+
+def auto_photo(draft_id: str, exclude: set[str], article: dict) -> dict | None:
+    """記事に合う写真を Drive から1枚付ける。合う写真が無ければ付けない（一覧ではエンブレムの表紙になる）。
+
+    写真は記事と無関係に並んでいるので、候補を1枚ずつ writer.judge_photo に見せ、
+    誤解を生まないと答えた最初の1枚を使う。確かめられない（API キーが無い・失敗）ときは付けない。"""
     if not config.drive_configured():
         print(f"[PHOTO] skipped: {config.drive_status()}")
         return None
+    if not writer.configured():
+        print("[PHOTO] skipped: 写真と記事の整合を確かめられないため付けません（OPENAI_API_KEY が無い）")
+        return None
     try:
         from . import drive_photos
-        picked = drive_photos.pick_for_draft(exclude)
-        if not picked:
-            return None
-        size = drive_photos.stage(picked["fileId"], photo_path(draft_id))
+        for item in drive_photos.candidates_for_draft(exclude, PHOTO_TRIES) or []:
+            raw = drive_photos.fetch(item["fileId"])
+            verdict = writer.judge_photo(drive_photos.thumbnail_jpeg(raw, 768), article)
+            if verdict is None:
+                return None
+            if not verdict["fits"]:
+                print(f"[PHOTO] {item['driveName']} does not fit: {verdict['reason']}")
+                continue
+            size = drive_photos.stage(item["fileId"], photo_path(draft_id), raw)
+            print(f"[PHOTO] staged {item['driveName']} for {draft_id} ({size // 1024} KB): {verdict['alt']}")
+            return new_photo(item["fileId"], item["driveName"], verdict["alt"])
     except Exception as error:  # a Drive outage must not stop the text article
         print(f"[PHOTO] Drive failed, drafting without a photo: {error}")
         return None
-    print(f"[PHOTO] staged {picked['driveName']} for {draft_id} ({size // 1024} KB)")
-    return new_photo(picked["fileId"], picked["driveName"])
+    print(f"[PHOTO] no photo fits {draft_id}; drafting without a photo")
+    return None
+
+
+def recheck_photos() -> list[str]:
+    """公開待ちの下書きの写真を記事と照らし直す（2026-12-14 に導入した確認の前に付いた写真の後始末）。
+    合う写真は説明文を写真ごとのものに直し、合わない写真は外して付け直す。結果の1行ずつを返す。"""
+    from . import drive_photos
+    report = []
+    with lock():
+        drafts = load()
+        for draft in drafts:
+            if draft.get("status") != "draft":
+                continue
+            photo = draft.get("photo")
+            staged = photo_path(draft["id"])
+            if photo and staged.exists():
+                verdict = writer.judge_photo(drive_photos.thumbnail_jpeg(staged.read_bytes(), 768), draft)
+                if verdict is None:
+                    report.append(f"{draft['id']}: 確認できず（そのまま）")
+                    continue
+                if verdict["fits"]:
+                    photo["alt"] = verdict["alt"]
+                    report.append(f"{draft['id']}: 写真はそのまま、説明を「{verdict['alt']}」に")
+                    continue
+                draft["photo"] = None
+                staged.unlink(missing_ok=True)
+                report.append(f"{draft['id']}: 写真を外した（{verdict['reason']}）")
+            others = photo_on_drafts([d for d in drafts if d is not draft])
+            picked = auto_photo(draft["id"], others, draft)
+            if picked:
+                draft["photo"] = picked
+                report.append(f"{draft['id']}: {picked['driveName']} を付けた（{picked['alt']}）")
+            draft["updatedAt"] = now()
+        save(drafts)
+    return report
 
 
 def clean_sections(sections: list[dict]) -> list[dict]:
@@ -314,15 +366,14 @@ def set_photo(draft_id: str, file_id: str, drive_name: str) -> None:
         if draft is None:
             raise DraftError("下書きが見つかりません")
         try:
-            drive_photos.stage(file_id, photo_path(draft_id))
+            raw = drive_photos.fetch(file_id)
+            drive_photos.stage(file_id, photo_path(draft_id), raw)
         except Exception as error:
             raise DraftError(f"この画像は使えませんでした（{type(error).__name__}）。"
                              "HEICなど読めない形式の可能性があります") from error
-        old = draft.get("photo") or {}
-        photo = new_photo(file_id, drive_name)
-        if old.get("alt"):
-            photo["alt"] = old["alt"]
-        draft["photo"] = photo
+        # 人が選んだ写真は記事に合うかを問わない。説明文だけ写真を見て書く（書けなければ空。空のままでは公開できない）。
+        verdict = writer.judge_photo(drive_photos.thumbnail_jpeg(raw, 768), draft)
+        draft["photo"] = new_photo(file_id, drive_name, verdict["alt"] if verdict else "")
         draft["updatedAt"] = now()
         save(drafts)
 
@@ -347,6 +398,8 @@ def publish(draft_id: str) -> dict:
         if draft is None:
             raise DraftError("下書きが見つかりません")
         found = problems(draft)
+        if draft.get("photo") and not str(draft["photo"].get("alt", "")).strip():
+            found.append("写真の説明（代替テキスト）が空です")
         if found:
             raise DraftError("公開できません: " + " / ".join(found))
         posts = load_posts()
@@ -359,7 +412,7 @@ def publish(draft_id: str) -> dict:
             src = f"{config.PHOTO_WEB_DIR}/{draft_id}-hero.jpg"
             config.PHOTO_DIR.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(staged, config.SITE_ROOT / src)
-            hero = {"src": src, "alt": photo.get("alt") or config.PHOTO_ALT}
+            hero = {"src": src, "alt": photo["alt"].strip()}
             if photo.get("credit"):
                 hero["credit"] = photo["credit"]
             post["hero"] = hero

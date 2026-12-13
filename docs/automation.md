@@ -27,8 +27,16 @@ scheduler が毎日 `PUBLISH_AT` に行うのは 1〜2 まで（`drafts.create_t
 
 参考元と変えた点は3つあり、それぞれ理由があります。
 
-- **写真をランダムに選ばない。** `data/photos.json` に使用済みファイルIDを残し、未使用の古い順に1枚ずつ使います。
+- **写真をランダムに選ばない。** `data/photos.json` に使用済みファイルIDを残し、未使用の古い順に候補を出します。
   ランダムだと同じ写真が数日おきに出て、毎日更新しているように見えなくなります。
+- **記事に合う写真だけを付ける（2026-12-14）。** 候補を最大8枚（`drafts.PHOTO_TRIES`）、1枚ずつ執筆と同じモデルに
+  記事のカテゴリー・タイトル・要約と一緒に見せ（`writer.judge_photo`）、「写真の説明（alt）」と「記事の写真として
+  誤解を生まないか」を答えさせる。合うと答えた最初の1枚を付け、無ければ写真なし（一覧はエンブレムの表紙）。
+  API キーが無い・確認に失敗したときも付けない。説明文に禁止表現が入った写真は使わない。
+  理由: 古い順に機械的に付けていた頃、沖縄のアウェイ戦の写真が横浜の会場の記事に付き、説明文は全写真共通の
+  別の告知画像の文（`PHOTO_ALT`、廃止）だった。`PhotoFitTest` が、合わない写真を飛ばすことを確認する。
+- **写真の説明が空なら公開できない。** 管理画面で人が選んだ写真も説明文は写真を見て書く（確認できなければ空）。
+- 公開待ちの下書きの写真を照らし直すには `docker compose exec admin python -c "from automation.app import drafts; print(*drafts.recheck_photos(), sep='\n')"`。
 - **EXIFを必ず落とす。** カメラやスマホの写真にはGPS座標や端末情報が入っています。このリポジトリは公開です。
   `automation/tests/test_automation.py::HeroImageTest::test_drops_camera_and_gps_metadata` が番をしています。
 - **スケジューラは「JSTの時刻」を狙う。** 参考元は「24時間ごと」にスリープするため、再起動すると投稿時刻がずれていきます。
@@ -238,7 +246,6 @@ docker compose run --rm --entrypoint python publish -c "from automation.app impo
 |---|---|---|
 | `GDRIVE_FOLDER_ID` | 空 | 写真フォルダのID/URL。空なら写真なしで公開 |
 | `GOOGLE_APPLICATION_CREDENTIALS` | `/secrets/google-service-account.json` | composeが設定。通常は触らない |
-| `PHOTO_ALT` | 編集部向けの既定文 | 代替テキスト。アプリは写真の中身を説明しない（見えないため） |
 | `PHOTO_CREDIT` | 空 | 写真の下に出すクレジット。空なら出さない |
 | `PHOTO_WIDTH` / `PHOTO_HEIGHT` / `PHOTO_QUALITY` | 1600 / 900 / 82 | 書き出しサイズと画質 |
 | `PHOTO_REUSE` | `1` | 全部使い切った後に古い写真を再利用するか。`0` なら写真なしで継続 |

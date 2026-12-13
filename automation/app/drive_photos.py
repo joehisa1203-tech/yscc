@@ -1,4 +1,4 @@
-"""Pull one unused photo per day from a Google Drive folder.
+"""Offer unused photos from a Google Drive folder; drafts.auto_photo keeps one that fits the article.
 
 Design follows softrenzu/wp-ai-bot (bot/image_featured.py) for the service
 account + recursive folder walk, and softrenzu/Rooomphotoskills
@@ -126,21 +126,21 @@ def save_ledger(ledger: dict) -> None:
     )
 
 
-def choose(images: list[dict], ledger: dict, exclude: set[str] | None = None) -> dict | None:
-    """Oldest photo that has never been published; else the oldest used one.
+def candidates(images: list[dict], ledger: dict, exclude: set[str] | None = None,
+               limit: int = 8) -> list[dict]:
+    """写真の候補を、使う順に最大 limit 枚。公開したことの無い写真が先（古い順）、
+    PHOTO_REUSE のときだけ公開済みの写真を、公開日の古い順に後ろへ足す。
 
     `exclude` は他の下書きに付いている写真。同じ写真が2本の下書きに付くのを防ぐ。
+    どの候補を使うかは、記事との整合を確かめてから drafts.auto_photo が決める。
     """
     exclude = exclude or set()
     used = {entry["fileId"]: entry for entry in ledger.get("photos", [])}
-    candidates = [item for item in images if item["id"] not in exclude]
-    for item in candidates:
-        if item["id"] not in used:
-            return item
-    if not config.PHOTO_REUSE or not candidates:
-        return None
-    oldest = sorted(candidates, key=lambda f: used[f["id"]]["date"] if f["id"] in used else "")
-    return oldest[0]
+    pool = [item for item in images if item["id"] not in exclude]
+    fresh = [item for item in pool if item["id"] not in used]
+    if config.PHOTO_REUSE:
+        fresh += sorted((i for i in pool if i["id"] in used), key=lambda f: used[f["id"]]["date"])
+    return fresh[:limit]
 
 
 def folder_images() -> list[dict] | None:
@@ -162,9 +162,14 @@ def folder_images() -> list[dict] | None:
     return images
 
 
-def stage(file_id: str, destination: Path) -> int:
-    """Download one Drive image, convert it to the hero JPEG and write it. Returns bytes written."""
-    jpeg = to_hero_jpeg(download(build_service(), file_id))
+def fetch(file_id: str) -> bytes:
+    """Drive の画像の元データ。"""
+    return download(build_service(), file_id)
+
+
+def stage(file_id: str, destination: Path, raw: bytes | None = None) -> int:
+    """Drive の画像を記事用の JPEG にして書き出す。書いたバイト数を返す。"""
+    jpeg = to_hero_jpeg(raw if raw is not None else fetch(file_id))
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(jpeg)
     return len(jpeg)
@@ -179,18 +184,18 @@ def thumbnail_jpeg(raw: bytes, width: int = 480) -> bytes:
     return out.getvalue()
 
 
-def pick_for_draft(exclude: set[str]) -> dict | None:
-    """The photo a new draft gets automatically: {"fileId", "driveName"} or None."""
+def candidates_for_draft(exclude: set[str], limit: int = 8) -> list[dict] | None:
+    """新しい下書きの写真の候補 [{"fileId", "driveName"}]。None はフォルダに届かないとき。"""
     images = folder_images()
-    if not images:
-        if images == []:
-            print("[DRIVE] フォルダは見えていますが画像がありません（JPEG/PNG/WebP/HEICのみ対象）")
+    if images is None:
         return None
-    picked = choose(images, load_ledger(), exclude)
+    if not images:
+        print("[DRIVE] フォルダは見えていますが画像がありません（JPEG/PNG/WebP/HEICのみ対象）")
+        return []
+    picked = candidates(images, load_ledger(), exclude, limit)
     if not picked:
         print("[DRIVE] every photo has been used (or is on another draft) and PHOTO_REUSE is off")
-        return None
-    return {"fileId": picked["id"], "driveName": picked.get("name", "")}
+    return [{"fileId": i["id"], "driveName": i.get("name", "")} for i in picked]
 
 
 def record_published(file_id: str, drive_name: str, date: str, src: str) -> None:
