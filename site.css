@@ -73,25 +73,29 @@ button{font:inherit;color:inherit}
 .tile{aspect-ratio:1;overflow:hidden}
 .tile.placeholder{display:grid;place-items:center;background:var(--white);border:1px solid var(--line);container-type:inline-size}
 
-/* 写真の無い記事の表紙：白い棒の上の HAMA の看板が左へ回り続ける（docs/design.md「部品」）。
-   表と裏に9枚ずつ重ね、各面の先頭1枚が白い面と墨の輪郭、残りが白に近い灰の側面。
+/* 写真の無い記事の表紙：鏡面仕上げのステンレスの HAMA が左へ回り続ける（docs/design.md「部品」）。
+   表と裏に9枚ずつ重ね、各面の先頭1枚が鏡の面、残りが鋼の側面（芯ほど暗い）。
    裏は180度返した同じ重ねで、裏向きの面は描かない（backface-visibility）ので鏡文字が出ない。
-   棒は円柱なので回さない（回しても見た目が同じ）。影は落とさない。画面外では app.js が止める */
+   鏡の面 = 文字の形に切り抜いた2枚の背景（background-clip:text）:
+     下の1枚 … 空と地平線の映り込み（上が白、中ほどで暗い帯に落ち、下でまた明るむ。クロームの定番の写り方）
+     上の1枚 … 斜めの白い光の筋。回転と同じ8秒で横切り、正面を向く少し前にキラッと光る
+   影は落とさない。画面外では app.js が止める */
 .logo-3d{position:relative;display:grid;place-items:center;width:100%;height:100%;perspective:110cqi}
-.logo-3d::before{content:"";position:absolute;left:50%;top:55%;bottom:14%;width:3cqi;transform:translateX(-50%);
-  background:linear-gradient(90deg,var(--line),var(--white) 35%,var(--white) 55%,var(--mist) 80%,var(--line));
-  border:max(1px,.5cqi) solid var(--ink-2)}
 .logo-3d-body{position:relative;display:grid;transform-style:preserve-3d;font:400 15cqi/1 var(--logo);letter-spacing:.02em;
   animation:logo-3d-spin 8s linear infinite;will-change:transform}
 .logo-3d-side{grid-area:1/1;display:grid;transform-style:preserve-3d}
 .logo-3d-side.back{transform:rotateY(180deg)}
 .logo-3d-side span{grid-area:1/1;transform:translateZ(calc((9 - var(--i)) * .011em));backface-visibility:hidden;
-  color:color-mix(in srgb,var(--line) 70%,var(--ink-3));-webkit-text-stroke:.05em currentColor;paint-order:stroke fill}
-.logo-3d-side span:first-child{color:var(--white);-webkit-text-stroke-color:var(--ink);animation:logo-3d-light 8s linear infinite}
+  color:color-mix(in srgb,var(--ink-3),var(--ink-2) calc(var(--i) * 11%));-webkit-text-stroke:.05em currentColor;paint-order:stroke fill}
+.logo-3d-side span:first-child{color:transparent;-webkit-text-stroke:.035em var(--ink-2);
+  background:
+    linear-gradient(105deg,rgb(255 255 255 / 0) 38%,rgb(255 255 255 / .95) 47%,var(--white) 50%,rgb(255 255 255 / .95) 53%,rgb(255 255 255 / 0) 62%) 0 0/300% 100% no-repeat,
+    linear-gradient(180deg,var(--white) 0%,var(--mist) 20%,var(--line) 36%,var(--ink-3) 49%,var(--ink) 50%,var(--ink-2) 55%,var(--ink-3) 62%,var(--line) 76%,var(--white) 100%);
+  -webkit-background-clip:text;background-clip:text;animation:logo-3d-glint 8s linear infinite}
 .logo-3d-side.back span:first-child{animation-delay:-4s}
 .logo-3d.is-paused *{animation-play-state:paused}
 @keyframes logo-3d-spin{from{transform:rotateX(-10deg) rotateY(0)}to{transform:rotateX(-10deg) rotateY(-360deg)}}
-@keyframes logo-3d-light{0%,50%,100%{color:var(--white)}20%,30%{color:var(--mist)}}
+@keyframes logo-3d-glint{0%,84%{background-position:100% 0,0 0}96%,100%{background-position:0 0,0 0}}
 .media{background:var(--mist)}
 .media img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
 .story:hover .media img{transform:scale(1.03)}
@@ -204,5 +208,5 @@ button{font:inherit;color:inherit}
   html{scroll-behavior:auto}
   *{transition:none!important}
   .logo-3d-body{animation:none;transform:rotateX(-10deg) rotateY(-28deg)}
-  .logo-3d-side span:first-child{animation:none}
+  .logo-3d-side span:first-child{animation:none;background-position:50% 0,0 0}
 }
