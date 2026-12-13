@@ -1,4 +1,4 @@
-/* HAMA — 公開サイトの小さな動き（メニュー、ブログの絞り込み）。
+/* HAMA — 公開サイトの小さな動き（メニュー、ブログの絞り込み、回るロゴの一時停止）。
    ページの中身は scripts/daily_blog.py の build() が書く。ここで組み立てない。 */
 (function () {
   "use strict";
@@ -30,5 +30,15 @@
       var here = a.pathname === location.pathname && (c ? c === cat : cat === "all");
       if (here) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
+  }
+
+  /* 写真の無い記事の表紙（.logo-3d）は画面に入っている間だけ回す。一覧に何十枚も並ぶので、
+     画面外まで回し続けると古い端末で重くなる */
+  if ("IntersectionObserver" in window) {
+    var spinners = document.querySelectorAll(".logo-3d");
+    var watch = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { e.target.classList.toggle("is-paused", !e.isIntersecting); });
+    });
+    spinners.forEach(function (s) { watch.observe(s); });
   }
 })();

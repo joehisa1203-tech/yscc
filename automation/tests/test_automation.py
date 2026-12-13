@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import json
 import unittest
+from urllib.parse import quote
 from pathlib import Path
 from unittest import mock
 
@@ -210,20 +211,35 @@ class ArticlePageTest(unittest.TestCase):
         for removed in ('class="toc', 'class="article-nav"', 'class="related"', 'class="breadcrumb"'):
             self.assertNotIn(removed, html)
 
-    def test_listings_show_the_emblem_when_a_post_has_no_photo(self):
-        # 写真の無い記事の表紙は白い枠にクラブのエンブレム（利用者の指定 2026-12-14）。表紙の中に文字を置かず、
+    def test_listings_show_the_spinning_logo_when_a_post_has_no_photo(self):
+        # 写真の無い記事の表紙は白い枠に HAMA の立体ロゴ（利用者の指定 2026-12-14）。読み上げない飾りで、
+        # 表と裏の両方に重ねる（裏が無いと、回ったときに鏡文字が見える）。
         # 枠の下はタイトルと日付だけ（Venice Beach FC の一覧。docs/design.md「部品」）。
         daily_blog = publisher.load_daily_blog()
         plain = self.post()
         older = dict(self.post(), id="2026-11-22-daily-football", date="2026-11-22")
         index = daily_blog.blog_index([plain, older])
-        self.assertIn('class="tile placeholder"><img src="../assets/images/yscc-emblem.png"', index)
+        self.assertIn('class="tile placeholder"><div class="logo-3d" aria-hidden="true">', index)
+        self.assertIn('class="logo-3d-side back"', index)
+        self.assertNotIn("yscc-emblem.png", index)
         self.assertNotIn('class="summary"', index)
         self.assertNotIn('class="tile-top"', index)
         with_photo = dict(older, hero={"src": "assets/photos/x.jpg", "alt": "写真"})
         index = daily_blog.blog_index([plain, with_photo])
         self.assertIn('class="story has-media"', index)
         self.assertIn('src="../assets/photos/x.jpg"', index)
+
+    def test_the_menu_hides_categories_without_posts(self):
+        # 記事の無いカテゴリーはヘッダーにもフッターにも出さない（開くと空の一覧になる。利用者の指定 2026-12-14）。
+        daily_blog = publisher.load_daily_blog()
+        guide = dict(self.post(), category="観戦ガイド")
+        for html in (daily_blog.blog_index([guide]), daily_blog.page(guide, [guide]), daily_blog.header("./", posts=[guide])):
+            self.assertIn("?cat=" + quote("観戦ガイド"), html)
+            for empty in ("試合情報", "横浜の街", "クラブを知る"):
+                self.assertNotIn("?cat=" + quote(empty), html)
+        town = dict(guide, id="2026-11-22-daily-football", category="横浜の街")
+        self.assertIn("?cat=" + quote("横浜の街"), daily_blog.footer("./", [guide, town]))
+
 
 if __name__ == "__main__":
     unittest.main()

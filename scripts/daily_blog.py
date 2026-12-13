@@ -39,6 +39,15 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500"
 # このサイトで日々更新するのはブログだけ。試合日程は載せない（利用者の判断。docs/design.md「経緯」）。
 SITE_NAME = "HAMA"
 LOGO = f'<span class="visually-hidden">{SITE_NAME}</span><span class="logo" aria-hidden="true">{SITE_NAME}</span>'
+# 写真の無い記事の表紙。HAMA を表と裏に9枚ずつ重ねて厚みを作り、まるごと左へ回す（site.css「.logo-3d」）。
+# 裏は180度返した同じ重ねなので、裏から見ても鏡文字にならない。枚数を減らすと斜めで隙間が見える。
+# 飾りなので読み上げない。
+LOGO_3D_LAYERS = 9
+_LOGO_3D_SIDE = "".join(f'<span style="--i:{i}">HAMA</span>' for i in range(LOGO_3D_LAYERS))
+LOGO_3D = ('<div class="logo-3d" aria-hidden="true"><div class="logo-3d-body">'
+           f'<div class="logo-3d-side">{_LOGO_3D_SIDE}</div>'
+           f'<div class="logo-3d-side back">{_LOGO_3D_SIDE}</div>'
+           '</div></div>')
 CATEGORIES = ("観戦ガイド", "試合情報", "横浜の街", "クラブを知る")
 # 記事IDに使えない名前。blog/index.html はブログ一覧なので、記事が上書きしてはいけない。
 RESERVED_IDS = {"index"}
@@ -105,24 +114,29 @@ def ext_link(url: str, label: str, cls: str = "") -> str:
             '<span class="visually-hidden">（新しいタブで開きます）</span></a>')
 
 
-def nav_items(root: str) -> list[tuple[str, str, str]]:
-    """(表示名, リンク先, 現在地の印)。カテゴリーはブログ一覧を絞り込んで開く（app.js が ?cat= を読む）。"""
+def nav_items(root: str, posts: list[dict] | None = None) -> list[tuple[str, str, str]]:
+    """(表示名, リンク先, 現在地の印)。カテゴリーはブログ一覧を絞り込んで開く（app.js が ?cat= を読む）。
+
+    公開中の記事が1本も無いカテゴリーは出さない（開いても空の一覧になる。利用者の指定 2026-12-14）。
+    posts が None のとき（管理画面の下書きプレビュー）だけ全カテゴリーを出す。"""
     blog = root + "blog/"
     top = "./" if root == "./" else root
+    present = None if posts is None else {p.get("category") for p in posts}
+    cats = [c for c in CATEGORIES if present is None or c in present]
     return [("すべての記事", blog, "blog")] + [
-        (c, f"{blog}?cat={quote(c)}", c) for c in CATEGORIES
+        (c, f"{blog}?cat={quote(c)}", c) for c in cats
     ] + [("はじめての方へ", top + "#guide", "guide")]
 
 
-def header(root: str, current: str = "") -> str:
+def header(root: str, current: str = "", posts: list[dict] | None = None) -> str:
     """root は公開サイトの最上位への相対パス（トップは "./"、記事は "../"）。
     1段目の中央にロゴ、右に公式チケット。2段目の中央にメニュー（Cult Kits。docs/design.md「部品」）。"""
     current_attr = ' aria-current="page"'
     links = "".join(
         f'<a href="{href}"{current_attr if key == current else ""}>{label}</a>'
-        for label, href, key in nav_items(root)
+        for label, href, key in nav_items(root, posts)
     )
-    mobile = "".join(f'<a href="{href}">{label}{ARROW}</a>' for label, href, _ in nav_items(root))
+    mobile = "".join(f'<a href="{href}">{label}{ARROW}</a>' for label, href, _ in nav_items(root, posts))
     return (
         '<a class="skip-link" href="#main">本文へ移動</a>'
         '<header class="site-header"><div class="bar header-top">'
@@ -138,8 +152,8 @@ def header(root: str, current: str = "") -> str:
     )
 
 
-def footer(root: str) -> str:
-    nav = "".join(f'<a href="{href}">{label}</a>' for label, href, _ in nav_items(root))
+def footer(root: str, posts: list[dict] | None = None) -> str:
+    nav = "".join(f'<a href="{href}">{label}</a>' for label, href, _ in nav_items(root, posts))
     official = ext_link(TICKET, "公式チケット") + ext_link(OFFICIAL, "クラブ公式サイト") + ext_link(JFL, "JFL公式サイト")
     return (
         '<footer class="site-footer">'
@@ -236,16 +250,15 @@ def meta(post: dict, no: int | None = None, category: bool = True) -> str:
 def story_card(post: dict, root: str, no: int | None, heading: str = "h3") -> str:
     """記事の1枠（Venice Beach FC の一覧）。上に正方形の表紙、下にタイトル（最大2行）と日付だけ。
 
-    写真がある記事は写真が表紙（.story.has-media）。写真の無い記事は白い枠の中央にクラブのエンブレム
-    （.tile.placeholder。利用者の指定 2026-12-14）。表紙の中に文字を置かない。"""
+    写真がある記事は写真が表紙（.story.has-media）。写真の無い記事は白い枠の中央で HAMA のロゴが
+    立体のまま左へ回り続ける（.tile.placeholder。利用者の指定 2026-12-14）。ロゴ以外の文字は置かない。"""
     href = f'{root}{escape(article_url(post))}'
     title = escape(display_title(post))
     date = f'<p class="meta"><time datetime="{escape(post["date"])}">{display_date(post["date"])}</time></p>'
     if has_photo(post):
         cover, cls = media(post, root, cls="tile media"), "story has-media"
     else:
-        cover, cls = (f'<div class="tile placeholder"><img src="{root}assets/images/yscc-emblem.png" alt="" '
-                      'width="480" height="480" loading="lazy" decoding="async"></div>'), "story"
+        cover, cls = f'<div class="tile placeholder">{LOGO_3D}</div>', "story"
     return f'<a class="{cls}" href="{href}">{cover}<{heading}>{title}</{heading}>{date}</a>'
 
 
@@ -341,14 +354,14 @@ def page(post: dict, posts: list[dict] | None = None) -> str:
     return f'''<!doctype html>
 <html lang="ja"><head>{head(title + " | " + SITE_NAME, summary, url, "../", extra)}
 <script type="application/ld+json">{ld}</script>
-</head><body>{header("../", "blog")}
+</head><body>{header("../", "blog", posts)}
 <main id="main" class="article-wrap">{hero_html}
 <div class="article-layout{"" if side else " solo"}"><article>
 <h1>{escape(title)}</h1>
 <p class="meta article-meta">{meta(post, no)}<span>読了 約{reading_minutes(post)}分</span></p>
 <div class="prose"><p class="article-lead">{escape(summary)}</p>{audience}{article_body(post)}{sources_box(post)}</div>
 </article>{side}</div></main>
-{footer("../")}
+{footer("../", posts)}
 <script defer src="../app.js"></script>
 </body></html>
 '''
@@ -364,14 +377,14 @@ def blog_index(posts: list[dict]) -> str:
                     for p in posts) or '<li><p class="empty">公開中の記事はまだありません。</p></li>'
     return f'''<!doctype html>
 <html lang="ja"><head>{head("すべての記事 | " + SITE_NAME, description, url, "../", '<meta property="og:type" content="website">')}
-</head><body>{header("../", "blog")}
+</head><body>{header("../", "blog", posts)}
 <main id="main">
 <h1 class="visually-hidden">すべての記事</h1>
 <section class="listing" aria-label="記事の一覧"><div class="bar">
 <ul class="story-grid" id="post-grid">{items}</ul>
 </div></section>
 </main>
-{footer("../")}
+{footer("../", posts)}
 <script defer src="../app.js"></script>
 </body></html>
 '''
@@ -390,8 +403,8 @@ def fill(html_text: str, name: str, content: str) -> str:
 def build_index(posts: list[dict]) -> None:
     path = SITE / "index.html"
     text = path.read_text(encoding="utf-8")
-    text = fill(text, "header", header("./"))
-    text = fill(text, "footer", footer("./"))
+    text = fill(text, "header", header("./", posts=posts))
+    text = fill(text, "footer", footer("./", posts))
     text = fill(text, "journal", journal_block(posts))
     text = fill(text, "updated", escape(display_date(posts[0]["date"])) if posts else "")
     path.write_text(text, encoding="utf-8")
