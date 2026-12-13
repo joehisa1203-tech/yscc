@@ -76,25 +76,25 @@ button{font:inherit;color:inherit}
 .tile{aspect-ratio:1;overflow:hidden}
 .tile.placeholder{display:grid;place-items:center;background:var(--white);border:1px solid var(--line);container-type:inline-size}
 
-/* 写真の無い記事の表紙：HAMA の立体が左へ回り続ける（docs/design.md「部品」）。
-   表と裏に9枚ずつ重ね、各面の先頭1枚が白い面と墨の輪郭、残りが側面（芯に近いほど墨）。
+/* 写真の無い記事の表紙：白い棒の上の HAMA の看板が左へ回り続ける（docs/design.md「部品」）。
+   表と裏に9枚ずつ重ね、各面の先頭1枚が白い面と墨の輪郭、残りが白に近い灰の側面。
    裏は180度返した同じ重ねで、裏向きの面は描かない（backface-visibility）ので鏡文字が出ない。
-   面の明るさは向きで変わり（正面で白、斜めで --line）、床に淡い影。画面外では app.js が止める */
+   棒は円柱なので回さない（回しても見た目が同じ）。影は落とさない。画面外では app.js が止める */
 .logo-3d{position:relative;display:grid;place-items:center;width:100%;height:100%;perspective:110cqi}
-.logo-3d::after{content:"";position:absolute;left:24%;right:24%;top:62%;height:7%;border-radius:50%;
-  background:radial-gradient(closest-side,rgb(11 11 11 / .14),rgb(11 11 11 / 0));animation:logo-3d-floor 8s linear infinite}
-.logo-3d-body{display:grid;transform-style:preserve-3d;font:400 15cqi/1 var(--logo);letter-spacing:.02em;
+.logo-3d::before{content:"";position:absolute;left:50%;top:55%;bottom:14%;width:3cqi;transform:translateX(-50%);
+  background:linear-gradient(90deg,var(--line),var(--white) 35%,var(--white) 55%,var(--mist) 80%,var(--line));
+  border:1px solid var(--line)}
+.logo-3d-body{position:relative;display:grid;transform-style:preserve-3d;font:400 15cqi/1 var(--logo);letter-spacing:.02em;
   animation:logo-3d-spin 8s linear infinite;will-change:transform}
 .logo-3d-side{grid-area:1/1;display:grid;transform-style:preserve-3d}
 .logo-3d-side.back{transform:rotateY(180deg)}
 .logo-3d-side span{grid-area:1/1;transform:translateZ(calc((9 - var(--i)) * .011em));backface-visibility:hidden;
-  color:color-mix(in srgb,var(--ink),var(--ink-3) calc(100% - var(--i) * 9%));-webkit-text-stroke:.05em currentColor;paint-order:stroke fill}
+  color:color-mix(in srgb,var(--line) 70%,var(--ink-3));-webkit-text-stroke:.05em currentColor;paint-order:stroke fill}
 .logo-3d-side span:first-child{color:var(--white);-webkit-text-stroke-color:var(--ink);animation:logo-3d-light 8s linear infinite}
 .logo-3d-side.back span:first-child{animation-delay:-4s}
-.logo-3d.is-paused *,.logo-3d.is-paused::after{animation-play-state:paused}
+.logo-3d.is-paused *{animation-play-state:paused}
 @keyframes logo-3d-spin{from{transform:rotateX(-10deg) rotateY(0)}to{transform:rotateX(-10deg) rotateY(-360deg)}}
-@keyframes logo-3d-floor{0%,50%,100%{transform:scaleX(1)}25%,75%{transform:scaleX(.3)}}
-@keyframes logo-3d-light{0%,50%,100%{color:var(--white)}20%,30%{color:var(--line)}}
+@keyframes logo-3d-light{0%,50%,100%{color:var(--white)}20%,30%{color:var(--mist)}}
 .media{background:var(--mist)}
 .media img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
 .story:hover .media img{transform:scale(1.03)}
@@ -208,5 +208,5 @@ button{font:inherit;color:inherit}
   html{scroll-behavior:auto}
   *{transition:none!important}
   .logo-3d-body{animation:none;transform:rotateX(-10deg) rotateY(-28deg)}
-  .logo-3d::after,.logo-3d-side span:first-child{animation:none}
+  .logo-3d-side span:first-child{animation:none}
 }
