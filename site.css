@@ -83,7 +83,7 @@ button{font:inherit;color:inherit}
 .logo-3d{position:relative;display:grid;place-items:center;width:100%;height:100%;perspective:110cqi}
 .logo-3d::before{content:"";position:absolute;left:50%;top:55%;bottom:14%;width:3cqi;transform:translateX(-50%);
   background:linear-gradient(90deg,var(--line),var(--white) 35%,var(--white) 55%,var(--mist) 80%,var(--line));
-  border:1px solid var(--line)}
+  border:max(1px,.35cqi) solid var(--ink)}
 .logo-3d-body{position:relative;display:grid;transform-style:preserve-3d;font:400 15cqi/1 var(--logo);letter-spacing:.02em;
   animation:logo-3d-spin 8s linear infinite;will-change:transform}
 .logo-3d-side{grid-area:1/1;display:grid;transform-style:preserve-3d}
