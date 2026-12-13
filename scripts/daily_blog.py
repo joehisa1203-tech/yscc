@@ -284,7 +284,7 @@ def journal_block(posts: list[dict]) -> str:
     cards = "".join(f'<li>{story_card(p, "./", nos[p["id"]])}</li>' for p in posts[:12])
     return ('<section class="latest" aria-labelledby="latest-title">'
             '<div class="bar section-bar"><h2 id="latest-title">新着記事</h2>'
-            f'<a class="btn-line" href="blog/">すべての記事（{len(posts)}本）{ARROW}</a></div>'
+            f'<a class="more-link" href="blog/">すべての記事（{len(posts)}本）</a></div>'
             f'<div class="bar"><ul class="story-grid">{cards}</ul></div></section>')
 
 
