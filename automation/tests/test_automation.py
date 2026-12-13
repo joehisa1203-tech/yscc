@@ -204,11 +204,10 @@ class ArticlePageTest(unittest.TestCase):
         older = dict(self.post(), id="2026-11-22-daily-football", date="2026-11-22")
         index = daily_blog.blog_index([plain, older])
         self.assertNotIn('class="media"', index)
-        self.assertIn('class="big-date"', index)               # 大きく見せる枠は特大の日付
-        self.assertIn('class="post-row"', index)               # 行は写真の列を持たない
+        self.assertIn('class="story"', index)                  # 写真の無い記事は文字だけの枠
         with_photo = dict(older, hero={"src": "assets/photos/x.jpg", "alt": "写真"})
         index = daily_blog.blog_index([plain, with_photo])
-        self.assertIn('class="post-row has-media"', index)
+        self.assertIn('class="story has-media"', index)
         self.assertIn('src="../assets/photos/x.jpg"', index)
 
 

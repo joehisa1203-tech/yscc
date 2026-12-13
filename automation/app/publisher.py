@@ -32,7 +32,6 @@ def load_daily_blog():
     module.SITE = config.SITE_ROOT
     module.POSTS = config.POSTS_FILE
     module.ARTICLES = config.SITE_ROOT / "blog"
-    module.MATCHES = config.SITE_ROOT / "data" / "matches.json"
     return module
 
 

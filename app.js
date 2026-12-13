@@ -1,12 +1,8 @@
-/* BLUE COURT — 公開サイトの小さな動き（メニュー、日付が過ぎた試合の非表示、ブログの絞り込み）。
-   試合の表示そのものは scripts/daily_blog.py の build() が data/matches.json から書く。
-   ここでは組み立てない（読み込み直後に空のヒーローが一瞬出るため。docs/design.md）。 */
+/* BLUE COURT — 公開サイトの小さな動き（メニュー、トップのロゴの出し入れ、ブログの絞り込み）。
+   ページの中身は scripts/daily_blog.py の build() が書く。ここで組み立てない。 */
 (function () {
   "use strict";
   function el(id) { return document.getElementById(id); }
-  function todayJst() {
-    return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  }
 
   /* menu */
   var toggle = el("menu-button"), mobile = el("mobile-nav");
@@ -22,29 +18,12 @@
     });
   }
 
-  /* 公開後に日付が過ぎた試合を隠す（次に公開ボタンが押されるまで、ページは書き直されないため） */
-  var today = todayJst();
-  document.querySelectorAll("[data-until]").forEach(function (node) {
-    if (node.getAttribute("data-until") < today) node.hidden = true;
-  });
-  var slots = document.querySelectorAll(".hero-slot");
-  if (slots.length) {
-    var shown = false;
-    slots.forEach(function (slot) {
-      var until = slot.getAttribute("data-until");
-      var show = !shown && (until === null || until >= today);
-      slot.hidden = !show;
-      if (show) shown = true;
-    });
-  }
-  var list = el("match-list");
-  if (list) {
-    var marked = false;
-    list.querySelectorAll(".fx").forEach(function (row) {
-      var next = !marked && !row.hidden && row.getAttribute("data-home") === "1";
-      row.classList.toggle("is-next", next);
-      if (next) marked = true;
-    });
+  /* トップ：題字（巨大なロゴ）が見えている間は、ヘッダーの小さなロゴを隠す（同じロゴを2つ並べない） */
+  var masthead = document.querySelector(".masthead-logo");
+  if (masthead && "IntersectionObserver" in window) {
+    new IntersectionObserver(function (entries) {
+      document.body.classList.toggle("masthead-in-view", entries[0].isIntersecting);
+    }).observe(masthead);
   }
 
   /* blog index filter */
@@ -60,6 +39,11 @@
       });
       buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cat") === cat)); });
       if (count) count.textContent = visible + "件の記事";
+      document.querySelectorAll(".global-nav a").forEach(function (a) {
+        var c = new URL(a.href, location.href).searchParams.get("cat");
+        var here = a.pathname === location.pathname && (c ? c === cat : cat === "all");
+        if (here) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+      });
     }
     buttons.forEach(function (b) {
       b.addEventListener("click", function () {

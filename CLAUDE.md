@@ -41,9 +41,9 @@ GitHubへのpushは記録用（Renderは使っていない。`docs/status.md` �
   使われているか分からなくなる）。戻すなら置き換える。
 - **架空の情報を書かない。** 試合結果、観客数、チケット残席、選手コメント、募集状況は生成しない。
   記事テンプレートは `scripts/daily_blog.py` の `TIPS`（`grep -n "^TIPS" scripts/daily_blog.py`）。
-- **試合日程は自動更新されない。** `data/matches.json` は公式サイトを見て手で直す。
-  **直したら管理画面の「公開サイトを書き出し直す」を押す**（トップの次のホームゲーム・日程表は
-  `build()` が書く。ファイルを直しただけではトップは変わらない）。
+- **試合日程をサイトに載せない。** 日々更新するのはブログだけで、日程は公開後に古くなる
+  （利用者が2026-12-14に決めた）。トップに日程表・次の試合の告知・流れる帯を戻さない。
+  `test_the_site_does_not_carry_a_fixture_list` が落ちる。日程は公式サイトへのリンクで案内する。
 - **フットサル（F.LEAGUE）の内容を混ぜない。** `.github/workflows/publish.yml` の検証ステップが
   `ysccfutsal` / `fleague.jp` / `F.LEAGUE` を検出して失敗する。
 - **写真は権利を確認したものだけ。** Driveフォルダに入れた写真はそのまま公開記事に載る。
@@ -62,7 +62,8 @@ GitHubへのpushは記録用（Renderは使っていない。`docs/status.md` �
 - **見た目の規範は `docs/design.md`。** CSSは公開サイトの `site.css` 1枚（管理画面は
   それに `automation/admin/static/admin.css` を重ねる）。**新しい色・角丸・影・グラデーションを
   発明しない。** `site.css` の `:root` の変数を使う。規範に無い値を足すなら先に `docs/design.md` を直す。
-- **`index.html` のヘッダー・次のホームゲーム・日程表・ブログ欄・フッターは生成物。**
+  **公開サイトに青の面を置かない**（利用者の判断。青は管理画面だけ）。
+- **`index.html` のヘッダー・更新日・記事欄・フッターは生成物。**
   `<!-- build:header -->` 等の目印の間は `scripts/daily_blog.py` の `build()` が毎回書き換える。
   手で直すと次の公開で消える。
 - **本番コンテナはメインのチェックアウト（`/home/ubuntu/BLOG/ycss`）をそのまま使う。**

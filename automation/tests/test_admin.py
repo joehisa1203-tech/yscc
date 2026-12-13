@@ -35,21 +35,11 @@ LLM_ARTICLE = {
                   "items": ["持ち物A", "持ち物B"] if n == 1 else []} for n in range(1, 5)],
     "audience": "はじめてスタジアムへ行く、横浜・神奈川に住む社会人",
 }
-# build() はトップページの目印の間にヘッダー・試合・ブログ欄・フッターを差し込む。
+# build() はトップページの目印の間にヘッダー・更新日・記事欄・フッターを差し込む。
 INDEX_HTML = ("<html><!-- build:header --><!-- /build:header --><main>top"
-              "<!-- build:next --><!-- /build:next --><!-- build:ticker --><!-- /build:ticker -->"
-              "<!-- build:fixtures --><!-- /build:fixtures --><p><!-- build:verified --><!-- /build:verified --></p>"
+              "<p><!-- build:updated --><!-- /build:updated --></p>"
               "<!-- build:journal --><!-- /build:journal --></main>"
               "<!-- build:footer --><!-- /build:footer --></html>")
-MATCHES = {"lastVerified": "2026-11-13", "matches": [
-    {"date": "2026-11-20", "weekday": "FRI", "time": "13:00", "location": "HOME", "round": "JFL 第1節",
-     "opponent": "過去の相手", "venue": "ニッパツ三ツ沢球技場", "city": "神奈川県横浜市"},
-    {"date": "2026-12-05", "weekday": "SAT", "time": "13:00", "location": "AWAY", "round": "JFL 第2節",
-     "opponent": "アウェーの相手", "venue": "遠くの競技場", "city": "静岡県"},
-    {"date": "2026-12-19", "weekday": "SAT", "time": "13:00", "location": "HOME", "round": "JFL 第3節",
-     "opponent": "次の相手", "venue": "ニッパツ三ツ沢球技場", "city": "神奈川県横浜市", "ticketStatus": "準備中"},
-]}
-
 
 @contextmanager
 def sandbox(posts: list[dict] | None = None, article: dict | None = LLM_ARTICLE):
@@ -59,7 +49,6 @@ def sandbox(posts: list[dict] | None = None, article: dict | None = LLM_ARTICLE)
         (root / "data").mkdir(parents=True)
         (root / "blog").mkdir()
         (root / "index.html").write_text(INDEX_HTML, encoding="utf-8")
-        (root / "data" / "matches.json").write_text(json.dumps(MATCHES, ensure_ascii=False), encoding="utf-8")
         (root / "data" / "posts.json").write_text(
             json.dumps({"posts": posts or []}, ensure_ascii=False), encoding="utf-8")
         patches = [
@@ -270,30 +259,25 @@ class BuildTest(unittest.TestCase):
             publisher.load_daily_blog().build()               # 2回目でも目印が残っていて差し替えられる
             self.assertEqual(top, (root / "index.html").read_text(encoding="utf-8"))
 
-    def test_the_hero_shows_the_next_home_game_from_the_fixture_file(self):
-        with sandbox(posts=[]) as (root, _), mock.patch.dict("os.environ", {"BLOG_DATE": "2026-12-01"}):
+    def test_the_top_page_leads_with_the_newest_post(self):
+        older = {"id": "2026-11-27-daily-football", "date": "2026-11-27", "category": "観戦ガイド",
+                 "title": "古い記事", "summary": "古い要約", "body": ["本文"]}
+        newer = dict(older, id="2026-11-28-daily-football", date="2026-11-28", title="新しい記事", summary="新しい要約")
+        with sandbox(posts=[newer, older]) as (root, _):
             publisher.load_daily_blog().build()
             top = (root / "index.html").read_text(encoding="utf-8")
-        hero = top.split("<!-- build:next -->")[1].split("<!-- /build:next -->")[0]
-        fixtures = top.split("<!-- build:fixtures -->")[1].split("<!-- /build:fixtures -->")[0]
-        self.assertIn("次の相手", hero)                       # 今後のホームゲーム
-        self.assertNotIn("アウェーの相手", hero)              # アウェーはヒーローに出さない
-        self.assertNotIn("過去の相手", top)                   # 終わった試合はどこにも出さない
-        self.assertIn('data-until="2026-12-19"', hero)        # 公開後に日付が過ぎたら app.js が隠す
-        self.assertIn('class="hero-slot hero-fallback" hidden', hero)
-        self.assertIn("アウェーの相手", fixtures)
-        self.assertIn('class="fx is-next"', fixtures)         # 次のホームゲームの行に印
-        self.assertEqual(fixtures.count("is-next"), 1)
-        self.assertIn("2026年11月13日", top)                  # 確認日
+        journal = top.split("<!-- build:journal -->")[1].split("<!-- /build:journal -->")[0]
+        self.assertLess(journal.index("新しい記事"), journal.index("古い記事"))
+        self.assertIn('class="lead"', journal)                 # 最新は大きく
+        self.assertIn('class="story"', journal)                # 次からは目次
+        self.assertIn("No.002", journal)                       # 通し番号は古い順に 1 から
+        self.assertIn("<!-- build:updated -->2026.11.28<!-- /build:updated -->", top)
 
-    def test_without_upcoming_home_games_the_hero_says_so(self):
-        with sandbox(posts=[]) as (root, _), mock.patch.dict("os.environ", {"BLOG_DATE": "2027-01-01"}):
-            publisher.load_daily_blog().build()
-            top = (root / "index.html").read_text(encoding="utf-8")
-        hero = top.split("<!-- build:next -->")[1].split("<!-- /build:next -->")[0]
-        self.assertIn('<div class="hero-slot hero-fallback">', hero)   # 隠さずに見せる
-        self.assertIn("今後のホームゲームはありません", hero)
-        self.assertIn("掲載中の今後の試合はありません", top)
+    def test_the_site_does_not_carry_a_fixture_list(self):
+        # 日々更新するのはブログだけ。日程は公開後に古くなるので載せない（利用者の判断。docs/design.md「経緯」）。
+        top = (Path(__file__).resolve().parents[2] / "index.html").read_text(encoding="utf-8")
+        for marker in ("build:next", "build:fixtures", "build:ticker", "match-list", "data-until"):
+            self.assertNotIn(marker, top)
 
     def test_build_writes_inside_the_sandbox_only(self):
         # load_daily_blog() が config のパスに向いていないと、本物の data/ と blog/ を書き換える。
@@ -301,7 +285,6 @@ class BuildTest(unittest.TestCase):
             module = publisher.load_daily_blog()
             self.assertEqual(module.POSTS, root / "data" / "posts.json")
             self.assertEqual(module.ARTICLES, root / "blog")
-            self.assertEqual(module.MATCHES, root / "data" / "matches.json")
 
 
 # --- web ----------------------------------------------------------------------

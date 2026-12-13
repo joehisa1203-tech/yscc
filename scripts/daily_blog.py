@@ -22,7 +22,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT
 POSTS = SITE / "data" / "posts.json"
 ARTICLES = SITE / "blog"
-MATCHES = SITE / "data" / "matches.json"
 # 公開URL。移すときは SITE_BASE_URL だけ変える（canonical・og:image・
 # sitemap・記事ページのURLがすべてここから作られる）。末尾のスラッシュは必須。
 BASE = os.environ.get("SITE_BASE_URL", "https://yscc.joeai.co.jp/")
@@ -37,6 +36,7 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,
          "&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap")
 # ロゴ。O をボール（assets/images/ball.svg。scripts/glyphs.py が書く）に替える。書体はロゴだけ
 # Barlow Condensed の斜体（docs/design.md「ロゴ」）。読み上げは visually-hidden の「BLUE COURT」。
+# このサイトで日々更新するのはブログだけ。試合日程は載せない（利用者の判断。docs/design.md「経緯」）。
 BALL = '<span class="ball" aria-hidden="true"></span>'
 WORDMARK = f'<span class="visually-hidden">BLUE COURT</span><span class="wordmark" aria-hidden="true">BLUE C{BALL}URT</span>'
 CATEGORIES = ("観戦ガイド", "試合情報", "横浜の街", "クラブを知る")
@@ -103,18 +103,17 @@ def ext_link(url: str, label: str, cls: str = "") -> str:
 
 
 def nav_items(root: str) -> list[tuple[str, str, str]]:
+    """(表示名, リンク先, 現在地の印)。カテゴリーはブログ一覧を絞り込んで開く（app.js が ?cat= を読む）。"""
+    blog = root + "blog/"
     top = "./" if root == "./" else root
-    return [
-        ("試合日程", top + "#schedule", "schedule"),
-        ("はじめての観戦", top + "#first", "first"),
-        ("スタジアム", top + "#venues", "venues"),
-        ("ブログ", root + "blog/", "blog"),
-        ("クラブ", top + "#club", "club"),
-    ]
+    return [("すべての記事", blog, "blog")] + [
+        (c, f"{blog}?cat={quote(c)}", c) for c in CATEGORIES
+    ] + [("はじめての方へ", top + "#guide", "guide")]
 
 
 def header(root: str, current: str = "") -> str:
-    """root は公開サイトの最上位への相対パス（トップは "./"、記事は "../"）。"""
+    """root は公開サイトの最上位への相対パス（トップは "./"、記事は "../"）。
+    トップでは題字（巨大なロゴ）が見えている間、ヘッダーの小さなロゴを隠す（app.js）。"""
     current_attr = ' aria-current="page"'
     links = "".join(
         f'<a href="{href}"{current_attr if key == current else ""}>{label}</a>'
@@ -124,26 +123,28 @@ def header(root: str, current: str = "") -> str:
     return (
         '<a class="skip-link" href="#main">本文へ移動</a>'
         '<header class="site-header"><div class="wrap">'
-        f'<a class="brand" href="{root}"><b>{WORDMARK}</b><small>Y.S.C.C.横浜 観戦ガイド</small></a>'
+        f'<a class="brand" href="{root}">{WORDMARK}</a>'
         f'<nav class="global-nav" aria-label="メインメニュー">{links}</nav>'
-        f'{ext_link(TICKET, "公式チケット", "btn btn-primary btn-sm header-cta")}'
+        f'{ext_link(TICKET, "公式チケット", "header-cta")}'
         '<button class="menu-button" id="menu-button" type="button" aria-controls="mobile-nav" '
         'aria-expanded="false" aria-label="メニューを開く"><span></span><span></span></button>'
         '</div>'
         f'<nav class="mobile-nav" id="mobile-nav" aria-label="メニュー" hidden>{mobile}'
-        f'{ext_link(TICKET, "公式チケット", "btn btn-primary")}</nav>'
+        f'{ext_link(TICKET, "公式チケット")}</nav>'
         '</header>'
     )
 
 
 def footer(root: str) -> str:
     nav = "".join(f'<a href="{href}">{label}</a>' for label, href, _ in nav_items(root))
-    nav += ext_link(TICKET, "公式チケット") + ext_link(OFFICIAL, "クラブ公式サイト") + ext_link(JFL, "JFL公式 試合日程")
+    official = ext_link(TICKET, "公式チケット") + ext_link(OFFICIAL, "クラブ公式サイト") + ext_link(JFL, "JFL公式サイト")
     return (
         '<footer class="site-footer"><div class="wrap">'
-        f'<p class="footer-word wordmark" aria-hidden="true">BLUE C{BALL}URT</p>'
-        '<div class="footer-cols"><p>JFL・Y.S.C.C.横浜のサッカーを応援する独立メディア。</p>'
-        f'<nav class="footer-nav" aria-label="フッターメニュー">{nav}</nav></div>'
+        f'<div class="footer-top"><a class="footer-logo" href="{root}">{WORDMARK}</a>'
+        '<p>JFL・Y.S.C.C.横浜のサッカーを応援する独立メディア。</p></div>'
+        '<div class="footer-cols">'
+        f'<nav class="footer-nav" aria-label="記事"><p class="label num">STORIES</p>{nav}</nav>'
+        f'<nav class="footer-nav" aria-label="公式情報"><p class="label num">OFFICIAL</p>{official}</nav></div>'
         '<div class="footer-bottom">'
         '<p>※ BLUE COURTはY.S.C.C.横浜・JFLの公式サイトではありません。クラブのロゴ・公式写真・記事は転載していません。'
         '試合・料金・募集条件は必ず公式でご確認ください。</p>'
@@ -155,7 +156,7 @@ def footer(root: str) -> str:
 def head(title: str, description: str, canonical: str, root: str, extra: str = "") -> str:
     return (
         '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<meta name="theme-color" content="#0B4EA2">'
+        '<meta name="theme-color" content="#FFFFFF">'
         f'<title>{escape(title)}</title><meta name="description" content="{escape(description)}">'
         f'<link rel="canonical" href="{escape(canonical)}">'
         f'<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">'
@@ -176,12 +177,6 @@ def display_title(post: dict) -> str:
 
 def display_date(date: str) -> str:
     return str(date).replace("-", ".")
-
-
-def month_day(date: str) -> str:
-    """"2026-12-19" -> "12<span class="dot">.</span>19"（日付を大きく見せる部品）。"""
-    _, month, day = str(date).split("-")
-    return f'{month}<span class="dot">.</span>{day}'
 
 
 def article_url(post: dict) -> str:
@@ -221,41 +216,45 @@ def media(post: dict, root: str, eager: bool = False) -> str:
             f'width="1600" height="900" loading="{loading}" decoding="async"></div>')
 
 
-def big_date(post: dict) -> str:
-    """写真の無い記事の代わりに置く、特大の日付。"""
-    return f'<p class="big-date" aria-hidden="true"><span class="num">{month_day(post["date"])}</span></p>'
+def numbers(posts: list[dict]) -> dict[str, int]:
+    """記事の通し番号（古い順に 1 から）。一覧と記事に「No.」として出す。"""
+    ordered = sorted(posts, key=lambda x: (x["date"], x["id"]))
+    return {p["id"]: i for i, p in enumerate(ordered, start=1)}
 
 
-def meta(post: dict) -> str:
-    return (f'<span class="cat">{escape(post.get("category", ""))}</span>'
+def meta(post: dict, no: int | None = None) -> str:
+    number = f'<span class="no num">No.{no:03d}</span>' if no else ""
+    return (f'{number}<span class="cat">{escape(post.get("category", ""))}</span>'
             f'<time class="num" datetime="{escape(post["date"])}">{escape(display_date(post["date"]))}</time>')
 
 
-def post_row(post: dict, root: str, heading: str = "h2") -> str:
-    """ブログ一覧の行（日付／本文／写真があれば写真）。"""
-    _, month, day = str(post["date"]).split("-")
-    klass = "post-row" + (" has-media" if has_photo(post) else "")
+def story_card(post: dict, root: str, no: int | None, heading: str = "h3") -> str:
+    """記事の目次の1枠（写真があれば写真／番号・カテゴリー・日付／見出し／要約）。"""
+    klass = "story" + (" has-media" if has_photo(post) else "")
+    return (f'<a class="{klass}" href="{root}{escape(article_url(post))}">{media(post, root)}'
+            f'<p class="meta">{meta(post, no)}</p><{heading}>{escape(display_title(post))}</{heading}>'
+            f'<p class="summary">{escape(post.get("summary", ""))}</p></a>')
+
+
+def lead_story(post: dict, root: str, no: int | None, heading: str = "h2") -> str:
+    """いちばん新しい記事。見出しを大きく、写真があれば右に。"""
+    klass = "lead" + (" has-media" if has_photo(post) else "")
     return (f'<a class="{klass}" href="{root}{escape(article_url(post))}">'
-            f'<p class="date num">{month}.{day}<small>{escape(post["date"][:4])}</small></p>'
-            f'<div><span class="cat">{escape(post.get("category", ""))}</span>'
-            f'<{heading}>{escape(display_title(post))}</{heading}><p>{escape(post.get("summary", ""))}</p></div>'
-            f'{media(post, root)}</a>')
+            f'<div class="lead-text"><p class="meta">{meta(post, no)}</p><{heading}>{escape(display_title(post))}</{heading}>'
+            f'<p class="summary">{escape(post.get("summary", ""))}</p><span class="more">記事を読む</span></div>'
+            f'{media(post, root, eager=True)}</a>')
 
 
 def journal_block(posts: list[dict]) -> str:
-    """トップページ「ブログ」欄の中身（最新1本を大きく＋3本を番号付きで）。"""
+    """トップページの記事欄（最新1本を大きく＋次の9本を3段組の目次で）。"""
     if not posts:
         return '<p class="empty">公開中の記事はまだありません。</p>'
-    first = posts[0]
-    feature = (f'<a class="feature" href="./{escape(article_url(first))}">{media(first, "./") or big_date(first)}'
-               f'<p class="feature-meta">{meta(first)}</p><h3>{escape(display_title(first))}</h3>'
-               f'<p>{escape(first.get("summary", ""))}</p></a>')
-    items = "".join(
-        f'<li><a href="./{escape(article_url(p))}"><span class="n" aria-hidden="true">{i:02d}</span>'
-        f'<div><p class="meta">{meta(p)}</p><h3>{escape(display_title(p))}</h3></div></a></li>'
-        for i, p in enumerate(posts[1:4], start=1))
-    return (f'<div class="journal">{feature}<div><ol class="numbered">{items}</ol>'
-            '<p class="journal-more"><a class="btn btn-dark" href="blog/">すべての記事を見る</a></p></div></div>')
+    nos = numbers(posts)
+    cards = "".join(f'<li>{story_card(p, "./", nos[p["id"]])}</li>' for p in posts[1:10])
+    return (f'{lead_story(posts[0], "./", nos[posts[0]["id"]])}'
+            '<div class="index-head"><p class="label num">LATEST</p><h2 class="visually-hidden">新しい記事</h2>'
+            f'<a class="link" href="blog/">すべての記事（{len(posts)}本）</a></div>'
+            f'<ul class="story-grid">{cards}</ul>')
 
 
 # --- article page -------------------------------------------------------------
@@ -353,26 +352,26 @@ def page(post: dict, posts: list[dict] | None = None) -> str:
         if prev_link or next_link:
             nav_html = f'<nav class="article-nav" aria-label="前後の記事">{prev_link}{next_link}</nav>'
         if related:
-            cards = "".join(
-                f'<li><a href="../{escape(article_url(p))}">{media(p, "../") or big_date(p)}<p class="meta">{meta(p)}</p>'
-                f'<h3>{escape(display_title(p))}</h3></a></li>' for p in related)
+            nos = numbers(posts)
+            cards = "".join(f'<li>{story_card(p, "../", nos.get(p["id"]))}</li>' for p in related)
             related_html = ('<section class="related" aria-labelledby="related-title"><div class="wrap">'
-                            '<span class="eyebrow">MORE</span><h2 id="related-title">あわせて読みたい</h2>'
-                            f'<ul class="related-grid">{cards}</ul></div></section>')
+                            '<div class="index-head"><p class="label num">MORE</p><h2 id="related-title">あわせて読みたい</h2></div>'
+                            f'<ul class="story-grid">{cards}</ul></div></section>')
     ld = json.dumps({"@context": "https://schema.org", "@type": "BlogPosting", "headline": title,
                      "datePublished": post["date"], "description": summary, "mainEntityOfPage": url,
                      "inLanguage": "ja", "publisher": {"@type": "Organization", "name": "BLUE COURT"}},
                     ensure_ascii=False).replace("</", "<\\/")
     layout_class = "article-layout" + ("" if toc else " no-toc")
-    head_class = "article-head" + (" has-hero" if hero_html else "")
+    no = numbers(posts).get(post["id"]) if posts else None
+    number = f'<span class="no num">No.{no:03d}</span>' if no else ""
     return f'''<!doctype html>
 <html lang="ja"><head>{head(title + " | BLUE COURT", summary, url, "../", extra)}
 <script type="application/ld+json">{ld}</script>
 </head><body>{header("../", "blog")}
 <main id="main"><article>
-<header class="{head_class}"><div class="wrap">
+<header class="article-head"><div class="wrap">
 <ol class="breadcrumb"><li><a href="../">トップ</a></li><li><a href="./">ブログ</a></li><li>{escape(post.get("category", ""))}</li></ol>
-<div class="article-kicker"><span class="cat">{escape(post.get("category", ""))}</span><time datetime="{escape(post["date"])}">{escape(display_date(post["date"]))}</time><span>読了目安 約{reading_minutes(post)}分</span></div>
+<div class="article-kicker">{number}<span class="cat">{escape(post.get("category", ""))}</span><time class="num" datetime="{escape(post["date"])}">{escape(display_date(post["date"]))}</time><span>読了目安 約{reading_minutes(post)}分</span></div>
 <h1>{escape(title)}</h1><p class="article-lead">{escape(summary)}</p>{audience}
 </div></header>
 {hero_html}
@@ -391,117 +390,28 @@ def blog_index(posts: list[dict]) -> str:
     description = "観戦のヒント、試合、アクセス、横浜とクラブのこと。Y.S.C.C.横浜をもっと楽しむためのオリジナル記事。"
     tabs = '<button type="button" data-cat="all" aria-pressed="true">すべて</button>' + "".join(
         f'<button type="button" data-cat="{escape(c)}" aria-pressed="false">{escape(c)}</button>' for c in CATEGORIES)
-    items = []
-    for i, p in enumerate(posts):
-        cat = escape(p.get("category", ""))
-        if i == 0:
-            items.append(f'<li data-cat="{cat}"><a class="post-feature" href="../{escape(article_url(p))}">'
-                         f'{media(p, "../", eager=True) or big_date(p)}<div><p class="meta">{meta(p)}</p>'
-                         f'<h2>{escape(display_title(p))}</h2><p>{escape(p.get("summary", ""))}</p>'
-                         '<span class="more">記事を読む</span></div></a></li>')
-        else:
-            items.append(f'<li data-cat="{cat}">{post_row(p, "../")}</li>')
-    listing = "".join(items) or '<li><p class="empty">公開中の記事はまだありません。</p></li>'
+    nos = numbers(posts)
+    items = "".join(f'<li data-cat="{escape(p.get("category", ""))}">{story_card(p, "../", nos[p["id"]], "h2")}</li>'
+                    for p in posts) or '<li><p class="empty">公開中の記事はまだありません。</p></li>'
     return f'''<!doctype html>
 <html lang="ja"><head>{head("ブログ | BLUE COURT", description, url, "../", '<meta property="og:type" content="website">')}
 </head><body>{header("../", "blog")}
 <main id="main">
 <header class="page-head"><div class="wrap">
 <ol class="breadcrumb"><li><a href="../">トップ</a></li><li>ブログ</li></ol>
-<span class="eyebrow">JOURNAL</span><h1>ブログ</h1><p>{escape(description)}</p>
+<h1><span class="num" aria-hidden="true">STORIES</span><span class="jp">ブログ</span></h1>
+<p>{escape(description)}</p>
 <div class="cat-tabs" role="group" aria-label="カテゴリーで絞り込む" id="cat-tabs">{tabs}</div>
 </div></header>
-<section class="section section-paper" style="padding-top:48px"><div class="wrap">
-<p class="post-count" id="post-count" aria-live="polite">{len(posts)}件の記事</p>
-<ul class="post-list" id="post-grid">{listing}</ul>
+<section class="listing"><div class="wrap">
+<p class="post-count num" id="post-count" aria-live="polite">{len(posts)}件の記事</p>
+<ul class="story-grid" id="post-grid">{items}</ul>
 </div></section>
 </main>
 {footer("../")}
 <script defer src="../app.js"></script>
 </body></html>
 '''
-
-
-# --- matches（試合日程。表示は build() が書き、app.js は日付が過ぎた行を隠すだけ） --------
-
-def load_matches(today: str) -> tuple[list[dict], str]:
-    """(今日以降の試合を日付順, 確認日)。ファイルが無ければ空。"""
-    if not MATCHES.exists():
-        return [], ""
-    data = json.loads(MATCHES.read_text(encoding="utf-8"))
-    upcoming = sorted((m for m in data.get("matches", []) if str(m.get("date", "")) >= today),
-                      key=lambda m: m["date"])
-    return upcoming, str(data.get("lastVerified", ""))
-
-
-def jp_date(date: str) -> str:
-    if not date:
-        return ""
-    y, m, d = date.split("-")
-    return f"{int(y)}年{int(m)}月{int(d)}日"
-
-
-def next_block(matches: list[dict], verified: str) -> str:
-    """ヒーロー。今後のホームゲームを最大3つ書き、1つ目だけ見せる。日付が過ぎたら app.js が次を見せる。"""
-    homes = [m for m in matches if m.get("location") == "HOME"][:3]
-    slots = []
-    for i, m in enumerate(homes):
-        status = ""
-        if m.get("ticketStatus"):
-            status = f'<p class="hero-status">チケット: {escape(m["ticketStatus"])}（{escape(jp_date(verified))}確認時点）</p>'
-        slots.append(
-            f'<div class="hero-slot" data-until="{escape(m["date"])}"{"" if i == 0 else " hidden"}>'
-            f'<p class="kicker">NEXT HOME GAME ／ {escape(m.get("round", ""))}</p>'
-            f'<p class="hero-date"><time datetime="{escape(m["date"])}">{month_day(m["date"])}</time></p>'
-            f'<p class="hero-when">{escape(m.get("weekday", ""))} {escape(m.get("time", ""))}<small>キックオフ</small></p>'
-            f'<p class="hero-vs"><small>VS</small>{escape(m.get("opponent", ""))}</p>'
-            f'<p class="hero-venue">{escape(m.get("venue", ""))}（{escape(m.get("city", ""))}）</p>{status}'
-            '<div class="hero-actions">'
-            f'{ext_link(m.get("ticketUrl") or TICKET, "チケットを確認する", "btn btn-primary")}'
-            '<a class="btn btn-dark" href="#first">はじめての観戦ガイド</a></div></div>')
-    slots.append(
-        f'<div class="hero-slot hero-fallback"{" hidden" if homes else ""}>'
-        '<p class="kicker">JFL 2026–27 ／ Y.S.C.C. YOKOHAMA</p><p class="hero-big" aria-hidden="true">JFL</p>'
-        '<p>掲載中の今後のホームゲームはありません。最新の日程はJFL公式でご確認ください。</p>'
-        f'<div class="hero-actions">{ext_link(JFL, "JFL公式 試合日程", "btn btn-primary")}</div></div>')
-    return "".join(slots)
-
-
-def fixtures_block(matches: list[dict]) -> str:
-    if not matches:
-        return ('<p class="empty">掲載中の今後の試合はありません。'
-                f'{ext_link(JFL, "JFL公式日程")}で最新情報をご確認ください。</p>')
-    rows = []
-    marked = False
-    for m in matches:
-        home = m.get("location") == "HOME"
-        _, month, day = m["date"].split("-")
-        mark = ""
-        if home and not marked:
-            mark, marked = " is-next", True
-        side = f'<span class="ha {"ha-home" if home else "ha-away"}">{"HOME" if home else "AWAY"}</span>'
-        if home:
-            side += ext_link(m.get("ticketUrl") or TICKET, "チケット情報")
-            if m.get("ticketStatus"):
-                side += f'<small>チケット: {escape(m["ticketStatus"])}（確認日時点）</small>'
-        rows.append(
-            f'<li class="fx{mark}" data-until="{escape(m["date"])}" data-home="{"1" if home else "0"}">'
-            f'<p class="fx-date">{month}.{day}<small>{escape(m.get("weekday", ""))} {escape(m.get("time", ""))}</small></p>'
-            f'<p class="fx-main"><small>{escape(m.get("round", ""))}</small><b>{escape(m.get("opponent", ""))}</b></p>'
-            f'<p class="fx-venue">{escape(m.get("venue", ""))}<br>{escape(m.get("city", ""))}</p>'
-            f'<div class="fx-side">{side}</div></li>')
-    return f'<ol class="fixtures" id="match-list">{"".join(rows)}</ol>'
-
-
-def ticker_block(matches: list[dict]) -> str:
-    """流れる帯。中身は今後の試合（スローガンを流さない）。2周分を並べて継ぎ目を隠す。"""
-    items = "".join(
-        f'<span class="ticker-item" data-until="{escape(m["date"])}">{escape(m["date"][5:].replace("-", "."))} '
-        f'{escape(m.get("weekday", ""))}<i>{"HOME" if m.get("location") == "HOME" else "AWAY"}</i>'
-        f'<b>vs {escape(m.get("opponent", ""))}</b></span>' for m in matches[:6])
-    if not items:
-        items = '<span class="ticker-item">JFL 2026–27<b>週末は、横浜でサッカーを。</b></span>'
-    return f'<div class="ticker-track">{items}{items}</div>'
 
 
 # --- top page parts -----------------------------------------------------------
@@ -517,14 +427,10 @@ def fill(html_text: str, name: str, content: str) -> str:
 def build_index(posts: list[dict]) -> None:
     path = SITE / "index.html"
     text = path.read_text(encoding="utf-8")
-    matches, verified = load_matches(now_jst())
     text = fill(text, "header", header("./"))
     text = fill(text, "footer", footer("./"))
     text = fill(text, "journal", journal_block(posts))
-    text = fill(text, "next", next_block(matches, verified))
-    text = fill(text, "ticker", ticker_block(matches))
-    text = fill(text, "fixtures", fixtures_block(matches))
-    text = fill(text, "verified", escape(jp_date(verified)))
+    text = fill(text, "updated", escape(display_date(posts[0]["date"])) if posts else "")
     path.write_text(text, encoding="utf-8")
 
 
