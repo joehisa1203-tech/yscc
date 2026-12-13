@@ -94,7 +94,9 @@
   ログイン画面 52px。幅は比率のまま。スマホではロゴが広いので、ヘッダーの「公式チケット」は折り返さない（`nowrap`）。
 - 読み上げは `alt="HAMA"`。公開サイトは `scripts/daily_blog.py` の `logo()`、管理画面は `base.html`・`login.html`。
 - 写真の無い記事の表紙で回る HAMA は画像ではなく書体（Bowlby One）の立体（下の「部品」）。
-- ファビコンは立体の「H」（`favicon.svg`）。
+- ファビコンは**利用者が用意した画像**（ボールのキーホルダーが下がる立体の「H」。2026-12-14）。外側の白を透明にして
+  `assets/images/favicon-32.png`（タブ）・`favicon-192.png`（Android など）、白地の `apple-touch-icon.png`（180px。iPhone のホーム画面）。
+  公開サイトは `head()`、トップは `index.html` の `<head>`、管理画面は `base.html`。
 
 ## 部品
 

@@ -197,6 +197,8 @@ class ArticlePageTest(unittest.TestCase):
         html = daily_blog.page(self.post())
         self.assertIn('<img class="logo" src="../assets/images/hama-logo.png" alt="HAMA"', html)   # 利用者が用意したロゴ画像
         self.assertNotIn("BLUE COURT", html)                   # 旧名を残さない（利用者が作り直しを依頼）
+        self.assertIn('<link rel="icon" href="../assets/images/favicon-32.png"', html)   # 利用者が用意したファビコン
+        self.assertNotIn("favicon.svg", html)
 
     def test_the_article_page_stays_simple(self):
         # 記事ページは「写真 → タイトル → メタ → 本文」と右の記事名の一覧だけ（利用者が MUNDIAL・Cult Kits の

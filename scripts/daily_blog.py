@@ -192,7 +192,10 @@ def head(title: str, description: str, canonical: str, root: str, extra: str = "
         f'<link rel="canonical" href="{escape(canonical)}">'
         f'<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">'
         f'<meta property="og:url" content="{escape(canonical)}">{extra}'
-        f'<link rel="icon" href="{root}favicon.svg" type="image/svg+xml">'
+        # ファビコンは利用者が用意した画像（ボールのキーホルダー付きの H。2026-12-14）。iPhone のホーム画面用は白地
+        f'<link rel="icon" href="{root}assets/images/favicon-32.png" sizes="32x32" type="image/png">'
+        f'<link rel="icon" href="{root}assets/images/favicon-192.png" sizes="192x192" type="image/png">'
+        f'<link rel="apple-touch-icon" href="{root}assets/images/apple-touch-icon.png">'
         '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         f'<link rel="stylesheet" href="{FONTS}"><link rel="stylesheet" href="{asset(root, "site.css")}">'
     )
