@@ -32,8 +32,13 @@ OFFICIAL = "https://www.yscc1986.net/"
 TICKET = "https://ticket.yscc1986.net/"
 JFL = "https://www.jfl.or.jp/jfl-pc/view/s.php?a=2591&f=2026A001_spc.html"
 YSBASE = "https://ys-base.yscc1986.net/"
-FONTS = ("https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900"
+FONTS = ("https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,900"
+         "&family=Big+Shoulders+Display:wght@800;900"
          "&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap")
+# ロゴ。O をボール（assets/images/ball.svg。scripts/glyphs.py が書く）に替える。書体はロゴだけ
+# Barlow Condensed の斜体（docs/design.md「ロゴ」）。読み上げは visually-hidden の「BLUE COURT」。
+BALL = '<span class="ball" aria-hidden="true"></span>'
+WORDMARK = f'<span class="visually-hidden">BLUE COURT</span><span class="wordmark" aria-hidden="true">BLUE C{BALL}URT</span>'
 CATEGORIES = ("観戦ガイド", "試合情報", "横浜の街", "クラブを知る")
 # 記事IDに使えない名前。blog/index.html はブログ一覧なので、記事が上書きしてはいけない。
 RESERVED_IDS = {"index"}
@@ -119,7 +124,7 @@ def header(root: str, current: str = "") -> str:
     return (
         '<a class="skip-link" href="#main">本文へ移動</a>'
         '<header class="site-header"><div class="wrap">'
-        f'<a class="brand" href="{root}"><b>BLUE COURT</b><small>Y.S.C.C.横浜 観戦ガイド</small></a>'
+        f'<a class="brand" href="{root}"><b>{WORDMARK}</b><small>Y.S.C.C.横浜 観戦ガイド</small></a>'
         f'<nav class="global-nav" aria-label="メインメニュー">{links}</nav>'
         f'{ext_link(TICKET, "公式チケット", "btn btn-primary btn-sm header-cta")}'
         '<button class="menu-button" id="menu-button" type="button" aria-controls="mobile-nav" '
@@ -136,7 +141,7 @@ def footer(root: str) -> str:
     nav += ext_link(TICKET, "公式チケット") + ext_link(OFFICIAL, "クラブ公式サイト") + ext_link(JFL, "JFL公式 試合日程")
     return (
         '<footer class="site-footer"><div class="wrap">'
-        '<p class="footer-word" aria-hidden="true">BLUE COURT</p>'
+        f'<p class="footer-word wordmark" aria-hidden="true">BLUE C{BALL}URT</p>'
         '<div class="footer-cols"><p>JFL・Y.S.C.C.横浜のサッカーを応援する独立メディア。</p>'
         f'<nav class="footer-nav" aria-label="フッターメニュー">{nav}</nav></div>'
         '<div class="footer-bottom">'

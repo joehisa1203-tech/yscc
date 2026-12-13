@@ -6,6 +6,7 @@
   --blue-tint:#E6EEF8;--danger:#B42318;--ok:#1F7A4D;
   --sans:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
   --latin:"Big Shoulders Display","Zen Kaku Gothic New",sans-serif;
+  --logo:"Barlow Condensed","Big Shoulders Display",sans-serif;   /* ロゴだけ（斜体 900） */
   --radius:0;--wrap:1360px;--gutter:40px;--header:76px;--section:128px;
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -46,9 +47,14 @@ button{font:inherit;color:inherit}
 /* ---- header ---- */
 .site-header{position:sticky;top:0;z-index:50;background:var(--blue);color:var(--white)}
 .site-header .wrap{display:flex;align-items:center;gap:40px;height:var(--header)}
+/* ロゴ。黄金比で組む（docs/design.md「ロゴ」）：ロゴの文字 34px、O のボール＝大文字の高さ（.7em）、
+   下の添え書き＝34÷φ² ≒ 13px、間＝34÷φ⁴ ≒ 5px。ボールは斜体の傾きに合わせて回す。 */
+.wordmark{font-family:var(--logo);font-style:italic;font-weight:900;letter-spacing:.01em}
+.ball{display:inline-block;width:.7em;height:.7em;margin:0 .03em 0 .01em;vertical-align:baseline;background:currentColor;transform:rotate(-12deg);
+  -webkit-mask:url(assets/images/ball.svg) center/contain no-repeat;mask:url(assets/images/ball.svg) center/contain no-repeat}
 .brand{display:flex;flex-direction:column;line-height:1}
-.brand b{font:900 30px/1 var(--latin);letter-spacing:.03em}
-.brand small{font:700 10px/1 var(--sans);letter-spacing:.16em;margin-top:5px;opacity:.8}
+.brand b{font-size:34px;line-height:1}
+.brand small{font:700 13px/1 var(--sans);letter-spacing:.16em;margin-top:5px;opacity:.8}
 .global-nav{display:flex;gap:30px;margin-left:auto;font-weight:700;font-size:14px}
 .global-nav a{padding:6px 0;border-bottom:3px solid transparent}
 .global-nav a:hover,.global-nav a[aria-current="page"]{border-bottom-color:var(--orange)}
@@ -194,7 +200,7 @@ a:hover .media img{transform:scale(1.03)}
 
 /* ---- footer ---- */
 .site-footer{background:var(--blue-deep);color:var(--white);padding:96px 0 40px;overflow:hidden}
-.footer-word{font:900 clamp(72px,15.6vw,226px)/.8 var(--latin);letter-spacing:-.01em;white-space:nowrap}
+.footer-word{font-size:min(283px,calc((100vw - var(--gutter) * 2) / 4.8));line-height:.84;white-space:nowrap}  /* 文字列の幅≒4.74em。枠の幅に収める */
 .footer-cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:56px;margin-top:56px;padding-top:32px;border-top:3px solid var(--white)}
 .footer-cols p{color:rgba(255,255,255,.82);max-width:440px}
 .footer-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 32px;font-weight:700}
@@ -321,6 +327,7 @@ a:hover .media img{transform:scale(1.03)}
   :root{--gutter:20px;--section:72px;--header:64px}
   body{font-size:15px}
   .brand b{font-size:26px}
+  .brand small{font-size:10px;margin-top:4px}
   .eyebrow{font-size:15px;margin-bottom:12px}
   .hero-main{padding:36px 0 44px}
   .kicker{font-size:12px;letter-spacing:.12em}

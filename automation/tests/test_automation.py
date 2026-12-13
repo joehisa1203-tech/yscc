@@ -190,6 +190,13 @@ class ArticlePageTest(unittest.TestCase):
         self.assertNotIn('class="article-hero"', html)
         self.assertNotIn("example.com", html)
 
+    def test_the_logo_reads_as_blue_court(self):
+        # ロゴの O はボールの絵。読み上げでは「BLUE C URT」にならないよう、本来の名前を添える。
+        daily_blog = publisher.load_daily_blog()
+        html = daily_blog.page(self.post())
+        self.assertIn('<span class="visually-hidden">BLUE COURT</span>', html)
+        self.assertIn('<span class="wordmark" aria-hidden="true">BLUE C<span class="ball" aria-hidden="true"></span>URT</span>', html)
+
     def test_listings_do_not_fill_missing_photos_with_a_placeholder(self):
         # 写真の無い記事に代わりの画像や色の面を置かない（docs/design.md「写真の無い記事」）。
         daily_blog = publisher.load_daily_blog()

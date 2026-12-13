@@ -40,6 +40,7 @@ GitHub Actions は検証専用で、記事を作らず push もしません。
 - `site.css`: 公開サイトのCSS（1枚）。規範は `docs/design.md`。
 - `app.js`: メニュー開閉、日付が過ぎた試合を隠す、ブログのカテゴリー絞り込み。
 - `assets/images/`: サイト共通の画像（出典とライセンスは `docs/design.md`「画像」）。
+  ロゴのボール `ball.svg` は `python3 scripts/glyphs.py assets/images` が書き出す（手で直さない）。
 - `data/matches.json`: 2026年11月13日に公式情報から確認したJFL日程（手動更新）。トップの次のホームゲームと日程表の元。
 - `data/posts.json`: ブログの記事・出典・日付。
 - `blog/*.html`: SEOと共有に対応した独立記事ページ。
