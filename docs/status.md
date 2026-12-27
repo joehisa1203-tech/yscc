@@ -353,6 +353,11 @@ docker compose logs --tail=20 scheduler
   （どちらも展開して一致を確認）、ブランチ `backup/main-before-tanteidan-20261227-2240`。
   公開サイト・ブログ一覧・管理画面のログインが 200、`/.env`・`/admin-data/` が 404、公開中のロゴが新しい画像と一致することを確認した。
 
+- 2026-12-27 22:49 本番反映（利用者の指摘「位置が少し上」）: ヘッダーのロゴを高さの 1/8 下げ、文字の中心を「公式チケット」と
+  そろえた（PC 35px → 41.5px、スマホ 27.5px → 32px。規範は `docs/design.md`「ロゴ」）。同じ手順。
+  退避: `var-www-yscc-20261227-2249-before-logo-position.tar.gz`・`yscc-admin-data-20261227-2249-before-logo-position.tar.gz`
+  （どちらも展開して一致を確認）、ブランチ `backup/main-before-logo-position-20261227-2249`。
+
 ## 残課題
 
 ### 利用者（本人）にしかできないこと
