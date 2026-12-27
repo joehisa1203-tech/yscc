@@ -151,7 +151,8 @@ button{font:inherit;color:inherit}
 .article-layout{display:grid;grid-template-columns:minmax(0,660px) 240px;justify-content:space-between;gap:64px;padding-top:40px}
 .article-layout.solo{grid-template-columns:minmax(0,660px)}
 .article-wrap h1{font-size:clamp(24px,2.4vw,30px);line-height:1.55;font-weight:500;letter-spacing:.04em}
-.article-meta{margin-top:24px;padding:12px 0;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+/* 記事のメタと「あわせて読む」の見出しの罫は、ほかの行の罫と同じ薄い --line（利用者の指定 2026-12-27。墨だと本文より強く目立つ） */
+.article-meta{margin-top:24px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .prose{padding-top:32px;font-size:16px;line-height:2.05}
 .prose p{margin:0 0 1.6em}
 .prose .article-lead{font-size:16px;color:var(--ink-2)}
@@ -170,7 +171,7 @@ button{font:inherit;color:inherit}
 .sources li a{display:inline-flex;align-items:center;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .prose .sources p{margin:0 0 6px}
 .read-more{position:sticky;top:32px;align-self:start}
-.read-more h2{padding-bottom:10px;border-bottom:1px solid var(--ink);font-size:13px;font-weight:500;letter-spacing:.06em}
+.read-more h2{padding-bottom:10px;border-bottom:1px solid var(--line);font-size:13px;font-weight:500;letter-spacing:.06em}
 .read-more ul{margin:4px 0 16px}
 .read-more li a{display:block;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.65}
 .read-more li a:hover{color:var(--ink-3)}
