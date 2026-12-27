@@ -341,6 +341,14 @@ docker compose logs --tail=20 scheduler
   自動公開には戻さない。禁止表現（`writer.BANNED`）は人が書いた本文にも適用する。根拠は `docs/admin.md`。
 - **秘密情報はこちらで生成・記入しない。** `.env` と `secrets/` への記入は利用者本人。
 
+## ロゴを「HAMA探偵団」に差し替え（2026-12-27・**本番未反映**）
+
+- 利用者の依頼で、ロゴの画像を利用者が用意した「HAMA探偵団」に替えた（ファイル名 `hama-logo.png` は同じ、1075×240）。
+  サイト名・タイトル・`alt` は「HAMA」のまま。手順は `docs/design.md`「ロゴ」。旧ロゴは `/home/ubuntu/backups/hama-logo-20261227-before-tanteidan.png`。
+- 画像も nginx が7日間キャッシュさせるので、ロゴの URL に中身のハッシュを付けた（公開サイト・管理画面）。
+- ブランチ `feature/logo-tanteidan`（worktree `../ycss-logo`）。反映は利用者の承認後、上の「反映の手順」と同じ流れ
+  （退避 → `main` に早送り → build・作り直し → 書き出し → push）。
+
 ## 残課題
 
 ### 利用者（本人）にしかできないこと

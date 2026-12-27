@@ -47,7 +47,7 @@ def create_app(throttle: auth.Throttle | None = None) -> Flask:
 
     @app.template_global()
     def asset(path: str) -> str:
-        """CSS・JS の URL に中身のハッシュを付ける。nginx が .css/.js を7日間キャッシュさせるので、
+        """CSS・JS・ロゴ画像の URL に中身のハッシュを付ける。nginx が .css/.js と画像を7日間キャッシュさせるので、
         付けないと画面だけ新しく CSS が古いまま崩れる（scripts/daily_blog.py の asset() と同じ理由）。"""
         if path.startswith("/"):
             file, url = config.SITE_ROOT / path.lstrip("/"), path

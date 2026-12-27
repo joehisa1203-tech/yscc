@@ -192,10 +192,11 @@ class ArticlePageTest(unittest.TestCase):
         self.assertNotIn("example.com", html)
 
     def test_the_logo_reads_as_hama(self):
-        # ロゴは利用者が用意した画像（2026-12-14）。読み上げは alt の「HAMA」（docs/design.md「ロゴ」）。
+        # ロゴは利用者が用意した画像（2026-12-27 に「HAMA探偵団」へ差し替え）。読み上げは alt の「HAMA」（docs/design.md「ロゴ」）。
+        # URL には中身のハッシュを付ける。nginx が画像を7日間キャッシュさせるので、付けないと差し替えても古いロゴが出続ける。
         daily_blog = publisher.load_daily_blog()
         html = daily_blog.page(self.post())
-        self.assertIn('<img class="logo" src="../assets/images/hama-logo.png" alt="HAMA"', html)   # 利用者が用意したロゴ画像
+        self.assertRegex(html, r'<img class="logo" src="\.\./assets/images/hama-logo\.png\?v=[0-9a-f]{10}" alt="HAMA" width="1075" height="240"')
         self.assertNotIn("BLUE COURT", html)                   # 旧名を残さない（利用者が作り直しを依頼）
         self.assertIn('<link rel="icon" href="../assets/images/favicon-32.png"', html)   # 利用者が用意したファビコン
         self.assertNotIn("favicon.svg", html)

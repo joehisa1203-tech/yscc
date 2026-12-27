@@ -40,10 +40,11 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500"
 # このサイトで日々更新するのはブログだけ。試合日程は載せない（利用者の判断。docs/design.md「経緯」）。
 SITE_NAME = "HAMA"
 def logo(root: str) -> str:
-    """ロゴ。利用者が用意した画像（ボールのキーホルダーが付いた立体の HAMA。2026-12-14）。
-    背景は透明にしてあるので、白のヘッダーにも灰のフッターにも置ける。大きさは置き場所の font-size で決まる（site.css .logo）。"""
-    return (f'<img class="logo" src="{root}assets/images/hama-logo.png" alt="{SITE_NAME}" '
-            'width="942" height="240" decoding="async">')
+    """ロゴ。利用者が用意した画像（ボールのキーホルダーが付いた立体の「HAMA探偵団」。2026-12-27）。
+    背景は透明にしてあるので、白のヘッダーにも灰のフッターにも置ける。大きさは置き場所の font-size で決まる（site.css .logo）。
+    nginx は画像も7日間キャッシュさせるので、URL に中身のハッシュを付ける（付けないと差し替えても古いロゴが出続ける）。"""
+    return (f'<img class="logo" src="{asset(root, "assets/images/hama-logo.png")}" alt="{SITE_NAME}" '
+            'width="1075" height="240" decoding="async">')
 # 写真の無い記事の表紙。HAMA を表と裏に9枚ずつ重ねて厚みを作り、まるごと左へ回す（site.css「.logo-3d」）。
 # 裏は180度返した同じ重ねなので、裏から見ても鏡文字にならない。枚数を減らすと斜めで隙間が見える。
 # 飾りなので読み上げない。
@@ -114,9 +115,9 @@ ARROW = ('<svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="f
 
 
 def asset(root: str, name: str) -> str:
-    """site.css・app.js の URL。中身のハッシュを ?v= に付ける。
+    """site.css・app.js・ロゴ画像の URL。中身のハッシュを ?v= に付ける。
 
-    nginx は .css/.js を7日間キャッシュさせる。URL が同じままだと、HTML だけ新しく CSS が古い組み合わせになり、
+    nginx は .css/.js と画像を7日間キャッシュさせる。URL が同じままだと、HTML だけ新しく CSS が古い組み合わせになり、
     新しい部品が素の文字で出る（2026-12-14 に回る看板の表紙が「HAMAHAMA…」と並んだ）。中身が変われば URL が変わる。"""
     digest = hashlib.sha256((SITE / name).read_bytes()).hexdigest()[:10]
     return f"{root}{name}?v={digest}"

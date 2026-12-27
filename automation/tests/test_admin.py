@@ -51,7 +51,9 @@ def sandbox(posts: list[dict] | None = None, article: dict | None = LLM_ARTICLE)
         (root / "data").mkdir(parents=True)
         (root / "blog").mkdir()
         (root / "index.html").write_text(INDEX_HTML, encoding="utf-8")
-        for name in ("site.css", "app.js"):   # ページは CSS・JS の中身のハッシュを URL に付ける（asset()）
+        # ページは CSS・JS・ロゴ画像の中身のハッシュを URL に付ける（asset()）
+        (root / "assets" / "images").mkdir(parents=True)
+        for name in ("site.css", "app.js", "assets/images/hama-logo.png"):
             (root / name).write_bytes((REPO / name).read_bytes())
         (root / "data" / "posts.json").write_text(
             json.dumps({"posts": posts or []}, ensure_ascii=False), encoding="utf-8")
@@ -218,7 +220,7 @@ class PublishTest(unittest.TestCase):
                  mock.patch.object(drive_photos, "build_service", lambda: None):
                 draft = drafts.create_for("2026-11-29")
                 drafts.set_photo(draft["id"], "drivefile0001", "yokohama.jpg")
-            self.assertFalse((root / "assets").exists())            # 下書きの写真は公開側に無い
+            self.assertFalse((root / "assets" / "photos").exists())            # 下書きの写真は公開側に無い
             self.assertFalse((root / "data" / "photos.json").exists())
             drafts.update(draft["id"], "観戦ガイド", LLM_ARTICLE["title"], LLM_ARTICLE["summary"],
                           drafts.get(draft["id"])["blocks"], alt="三ツ沢のゴール裏", credit="撮影: 編集部")
@@ -241,7 +243,7 @@ class BodyImageTest(unittest.TestCase):
             info = drafts.add_image(draft["id"], photo_with_gps())
             staged = drafts.image_path(draft["id"], info["key"])
             self.assertTrue(staged.is_relative_to(config.ADMIN_DATA_DIR))   # 公開前は admin-data/ だけ
-            self.assertFalse((root / "assets").exists())
+            self.assertFalse((root / "assets" / "photos").exists())
             with Image.open(staged) as image:
                 self.assertEqual(image.format, "JPEG")
                 self.assertEqual(max(image.size), drafts.IMAGE_MAX)          # 長辺を縮める（切り抜かない）
@@ -672,7 +674,7 @@ class PublishButtonTest(AdminWebCase):
             "blocks": json.dumps([paragraph("本文"), {"type": "image", "key": answer["key"], "alt": "スタンド"}])})
         preview = self.client.get(f"/admin/drafts/{draft['id']}/preview").get_data(as_text=True)
         self.assertIn(f'<img src="{answer["url"]}" alt="スタンド"', preview)
-        self.assertFalse((self.root / "assets").exists())                     # 公開側には何も置かない
+        self.assertFalse((self.root / "assets" / "photos").exists())                     # 公開側には何も置かない
         self.assertFalse(self.export.exists())
 
     def test_the_help_page_needs_a_login(self):
