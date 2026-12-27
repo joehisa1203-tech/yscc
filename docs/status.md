@@ -341,13 +341,17 @@ docker compose logs --tail=20 scheduler
   自動公開には戻さない。禁止表現（`writer.BANNED`）は人が書いた本文にも適用する。根拠は `docs/admin.md`。
 - **秘密情報はこちらで生成・記入しない。** `.env` と `secrets/` への記入は利用者本人。
 
-## ロゴを「HAMA探偵団」に差し替え（2026-12-27・**本番未反映**）
+## ロゴを「HAMA探偵団」に差し替え（2026-12-27・**本番反映済み**）
 
 - 利用者の依頼で、ロゴの画像を利用者が用意した「HAMA探偵団」に替えた（ファイル名 `hama-logo.png` は同じ、1075×240）。
   サイト名・タイトル・`alt` は「HAMA」のまま。手順は `docs/design.md`「ロゴ」。旧ロゴは `/home/ubuntu/backups/hama-logo-20261227-before-tanteidan.png`。
 - 画像も nginx が7日間キャッシュさせるので、ロゴの URL に中身のハッシュを付けた（公開サイト・管理画面）。
-- ブランチ `feature/logo-tanteidan`（worktree `../ycss-logo`）。反映は利用者の承認後、上の「反映の手順」と同じ流れ
-  （退避 → `main` に早送り → build・作り直し → 書き出し → push）。
+- 2026-12-27 22:40 本番反映（利用者の指示）: `feature/logo-tanteidan` を `main` に早送り → build → scheduler・admin を作り直し →
+  `rebuild_and_ship()` で `/var/www/yscc` に書き出し → push。書き出しで新しいコミットが出ないときは push も走らないので、
+  `main` は `docker compose exec -T admin git push origin HEAD:main` で送った。
+  退避: `var-www-yscc-20261227-2240-before-tanteidan.tar.gz`・`yscc-admin-data-20261227-2240-before-tanteidan.tar.gz`
+  （どちらも展開して一致を確認）、ブランチ `backup/main-before-tanteidan-20261227-2240`。
+  公開サイト・ブログ一覧・管理画面のログインが 200、`/.env`・`/admin-data/` が 404、公開中のロゴが新しい画像と一致することを確認した。
 
 ## 残課題
 
